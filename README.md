@@ -1,109 +1,177 @@
-# Sim2Real Agar Control
+# Sim-to-Real Perceptive Parkour Quadruped (MuJoCo) & Multi-Agent Tactical Arena
 
-**Learned navigation and decision-making in a competitive, partially observed world.**
+**End-to-End Dual-Stream Perceptive Parkour PPO across 4 Hard Void & Vertical 3D MuJoCo Courses (`50 Hz` Asymmetric Actor-Critic over `200 Hz` physics), paired with a Competitive Multi-Agent Continuous Control Arena (PPO vs. Action Diffusion).**
 
-Agents steer through an Agar-style arena, collect food, grow, avoid hazards, and decide when to split to capture smaller opponents. The project brings **PPO**, **action diffusion**, and **rule-based opponents** into the same simulator—and lets you play against the trained agents in a browser.
+---
 
-**Experimental learned splits:** [balanced PPO results and preview](docs/balanced_ppo.md). The best split-head continuation reached 65.74 mean mass versus v8's 58.21, with one death for each on the same eight development cases. It still misses the 90% growth-retention gate and is **not the accepted default**. Splits have only physical constraints; movement assistance remains explicit. [Earlier fresh v8 results](docs/learned_split_risk.md#fresh-v8-results-and-playable-candidate).
+## Part 1: End-to-End Perceptive Parkour RL (`assets/course_void_parkour.xml`, `course_staggered_tower.xml`, `quadruped_go2.xml`, `course_hurdle_tunnel.xml`)
+
+A **12-DoF 3D Rigid-Body Quadruped (`Unitree Go2`-proportioned MJCF, full-limb collision, slick chassis belly `mu=0.12` and slick limb shins `mu=0.06` to prevent riser snagging, high-grip feet `mu=1.35`, `±65 N·m` peak actuators, `joint_alpha=0.42` residual EMA smoothing)** trained end-to-end across **4 selectable void, sheer-drop, & robot-height obstacle courses** with **zero hardcoded crouch, climb, void, drop, or wall-avoidance rules** at deployment:
+
+1. **`void_parkour` ([`assets/course_void_parkour.xml`](assets/course_void_parkour.xml))**: No ground plane over a `-1.60 m` lethal red abyss (falling below `z = -0.35 m` triggers immediate **void death**); three `0.20–0.22 m` open void chasms $\rightarrow$ **staggered 4-step high climb (`13.5 -> 27 -> [0.20m void] -> 27 -> 40.5 -> 54 cm`)** $\rightarrow$ **sheer `0.54 m` drop straight onto flat deck (`drop_deck_vp`, zero down-steps)** $\rightarrow$ return **`34.0 cm` tight-tread vertical wall** (`> 31 cm` Go2 height) & `2.4 m` low-ceiling crouch tunnel (`0.275 m` table clearance).
+2. **`staggered_tower` ([`assets/course_staggered_tower.xml`](assets/course_staggered_tower.xml))**: **`1.00 m` 7-step Staggered Vertical Abyss Tower (`13.5 -> 27 -> 40.5 -> [0.20m mid-tower void] -> 40.5 -> 54 -> 67.5 -> 84 -> 100 cm` = `3.2×` Go2 hip height)** over the `-1.60 m` abyss $\rightarrow$ **sheer `1.00 m` cliff drop straight onto flat ground (`drop_landing_deck`, zero down-steps)** $\rightarrow$ offset `0.20–0.22 m` abyss stepping stones $\rightarrow$ staggered `13.5 -> 27 -> 40.5 cm` pyramid with a **sheer `0.405 m` return drop** & return voids.
+3. **`full_gauntlet` ([`assets/quadruped_go2.xml`](assets/quadruped_go2.xml))**: 3-step `13.5 -> 27 -> 40.5 cm` staircase followed by a **sheer `0.405 m` drop straight onto the floor (zero down-steps)** $\rightarrow$ `14.0 cm` vault box & **`34.0 cm` tight-tread vertical wall** $\rightarrow$ S-wall baffle chicane (`0.56 m` tall) $\rightarrow$ `3.2 m` crouch tunnel (`0.275 m` clearance) $\rightarrow$ rubble & $\mu=0.38$ ice patch.
+4. **`hurdle_tunnel` ([`assets/course_hurdle_tunnel.xml`](assets/course_hurdle_tunnel.xml))**: `14.0 cm` solid vault box $\rightarrow$ **`34.0 cm` tight-tread vertical wall** (`> 31 cm` Go2 standing height, `11.5 / 23 / 34 cm` tight treads) $\rightarrow$ `3.2 m` & `2.6 m` crouch tunnels (`0.275 m` clearance) $\rightarrow$ `1.8 m` overhang gate.
+
+> **Physical Realism Envelope**: A Unitree Go2 (`0.31 m` standing hip height, `0.37 m` wheelbase, `0.42 m` max leg extension) scales `13.5 cm` staggered risers up to `1.00 m` (`3.2×` Go2 height) towers, drops **sheer `1.00 m` cliffs** onto flat ground with active pitch/landing absorption and zero down-steps, clears `34.0 cm` tight-tread vertical walls, crouches under `0.275 m` tables without roof strikes, and sprints across open abyss voids at **`~1.58 m/s`** via learned stride (`0.45 m` swing span), speed-coupled gait frequency (`2.25–3.35 Hz`), and independent front/rear foot lift modulation.
+
+* **Dual-Stream Perceptive Actor (`91-dim` $\rightarrow$ `17-dim` PMTG Action Space, `outputs/quadruped_policy.onnx`)**:
+  * **Proprioceptive Stream (`55-dim` $\rightarrow$ `128` ELU)**: Welford-normalized gravity, linear/angular velocity, painted-track tangent + cross-track error (`3`), gait phase clock $(\sin\phi, \cos\phi)$, joint offsets & velocities (`24`), previous action (`17`).
+  * **Exteroceptive Raycast & Void-Grid Stream (`36-dim` $\rightarrow$ `112` ELU)**: Real `mujoco.mj_ray` `3×7` body-span + lookahead terrain/void height-map (`dx = -0.28..+1.05 m, dy = -0.28..+0.28 m`; solid ground reports `dz` clipped to `[-1.25, +1.25] m` so `1.00 m` sheer drops resolve cleanly, while bottomless abyss voids report **`-2.0`**), 6 overhead ceiling clearance probes (with wall/overhang disambiguation), and 9 horizontal wall LiDAR rays (`[-80°, +80°]`).
+  * **Learned `17-dim` PMTG Outputs**: 12 joint residuals (with `joint_alpha=0.42` EMA smoothing) paired with a vertical-plant `C1` swing trajectory plus **5 emergent locomotion commands** (body height `0.180–0.318 m`, front step lift `0.045–0.215 m`, yaw steer $\pm 1.60\text{ rad/s}$, forward speed `0.25–1.55 m/s`, and independent **rear step lift `0.055–0.240 m` on `act[16]`**).
+* **Privileged Critic (`100-dim`, `224`-wide MLP) + State-Adaptive CAPS + Curriculum + DR**: Trained across **`12,812,288` steps** with retractable void bridges, State-Adaptive CAPS temporal smoothness (`0.02×` relaxed during sheer-drop/roll transients to preserve landing reflexes), and domain randomization (`outputs/quadruped_ppo_best.pt`), alongside an equal-budget **`Blind PPO ablation`** (`6,684,672` steps, `blind_mode=True`, zeroed exteroceptive slice).
+* **1D-CNN Receding-Horizon Diffusion Policy ([`src/quadruped_diffusion.py`](src/quadruped_diffusion.py), [`scripts/train_quadruped_diffusion.py`](scripts/train_quadruped_diffusion.py), `outputs/quadruped_diffusion_best.pt`)**: Distilled from Perceptive PPO via **`63,748` Stage-1 BC windows** (`90` epochs) + **`5,799` Stage-3 DAgger windows** (`45` epochs) using `QuadrupedDiffusionNet` (`T_o=2, T_a=8, hidden_dim=192`, `CosineDiffusionSchedule(32)`), **`4`-step deterministic DDIM** (`exec_horizon=2` + exponential temporal ensemble), running at **`2.18 ms/chunk` on CPU** with the lowest action rate (`0.35`) and action jerk (`0.25`) of all controllers.
+
+### Full-Lap 20-Seed Benchmark (`80` Autonomous Laps Across All 4 Courses, `outputs/quadruped_parkour_eval.json`)
+Evaluated with **zero hardcoded heuristics** across **`20` deterministic seeds × `4` full courses** (`<= 1,600` steps per lap, `0.275 m` table clearance, sheer no-stairs drops):
+
+| Course | Perceptive PPO (`12.81M` steps) | 1D-CNN Diffusion (`4`-step DDIM) | Equal-Budget Blind PPO | Open-Loop CPG Prior |
+| --- | ---: | ---: | ---: | ---: |
+| **1. `void_parkour` (Void Chasms & `0.54 m` Sheer Drop)** | **80.0%** (`16/20`, `24.45 m`, `1.52 m/s`) | `70.0%` (`14/20`, `24.77 m`, `1.53 m/s`) | `5.0%` (`1/20`, `7.98 m`) | `0.0%` (`1.67 m`) |
+| **2. `staggered_tower` (`1.00 m` Tower & `1.00 m` Sheer Drop)** | **70.0%** (`14/20`, `25.36 m`, `1.58 m/s`) | `35.0%` (`7/20`, `16.51 m`, `1.49 m/s`) | `0.0%` (`0/20`, `8.15 m`) | `0.0%` (`1.08 m`) |
+| **3. `full_gauntlet` (`40.5 cm` Stairs, Sheer Drop & Tunnel)** | **90.0%** (`18/20`, `26.69 m`, `1.59 m/s`) | `85.0%` (`17/20`, `25.78 m`, `1.61 m/s`) | `75.0%` (`15/20`, `25.30 m`, `2` roof) | `0.0%` (`3.04 m`) |
+| **4. `hurdle_tunnel` (`34 cm` Vertical Wall & `0.275 m` Tunnels)** | **100.0%** (`20/20`, `29.07 m`, `1.63 m/s`) | `90.0%` (`18/20`, `27.58 m`, `1.58 m/s`) | `15.0%` (`3/20`, `28.27 m`, `15` roof) | `0.0%` (`1.38 m`) |
+| **Overall 80-Lap Finish Rate (Avg / Min)** | **85.0% avg (`68/80`), `70.0%` min** | `70.0%` avg (`56/80`), `35.0%` min | `23.8%` avg (`19/80`), `0.0%` min | `0.0%` (`0/80`) |
+| **Speed / Smoothness (`vx` / `da` / `dda` / `tau` RMS)** | **`1.58 m/s`** / `0.38` / `0.33` / `6.76` | `1.55 m/s` / **`0.35`** / **`0.25`** / **`6.72`** | `0.98 m/s` / `0.47` / `0.38` / `7.41` | `0.39 m/s` / `—` |
+
+### Scenario Ablation (`140` Runs = `20` Seeds × `7` Hard Obstacles)
+
+| Scenario | Controller | Survival | Void Deaths | Stall | Clear Rate | Mean Progress | Speed (`vx`) | Smoothness (`da` / `dda`) | Roof Hits |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Abyss Void Chasms (0.20–0.22m)** | Open-Loop CPG | 0.00 | 0.00 | 0.55 | 0.00 | 1.11 m | 0.28 m/s | — | 0.0 |
+| **Abyss Void Chasms (0.20–0.22m)** | Blind PPO | 0.90 | 0.00 | 0.05 | 0.90 | 2.94 m | 1.09 m/s | 0.47 / 0.39 | 0.0 |
+| **Abyss Void Chasms (0.20–0.22m)** | 1D-CNN Diffusion | 0.95 | 0.00 | 0.00 | 0.95 | 3.06 m | **1.32 m/s** | **0.41 / 0.34** | 0.0 |
+| **Abyss Void Chasms (0.20–0.22m)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | **3.09 m** | 1.28 m/s | 0.46 / 0.50 | 0.0 |
+| **Staggered 4-Step Climb (54cm + Void)** | Open-Loop CPG | 0.00 | 0.00 | 0.90 | 0.00 | 0.25 m | 0.03 m/s | — | 0.0 |
+| **Staggered 4-Step Climb (54cm + Void)** | Blind PPO | 1.00 | 0.00 | 0.00 | 1.00 | 3.99 m | 0.89 m/s | 0.46 / 0.36 | 0.0 |
+| **Staggered 4-Step Climb (54cm + Void)** | 1D-CNN Diffusion | **1.00** | **0.00** | **0.00** | **1.00** | **4.12 m** | **1.29 m/s** | **0.38 / 0.26** | 0.0 |
+| **Staggered 4-Step Climb (54cm + Void)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | **4.12 m** | 1.28 m/s | 0.41 / 0.36 | 0.0 |
+| **7-Step Abyss Tower (`1.00 m` Summit)** | Open-Loop CPG | 0.00 | 0.05 | 0.50 | 0.00 | 0.46 m | 0.17 m/s | — | 0.0 |
+| **7-Step Abyss Tower (`1.00 m` Summit)** | Blind PPO | 0.00 | 0.00 | 0.00 | 0.00 | 7.85 m | 1.00 m/s | 0.47 / 0.35 | 0.0 |
+| **7-Step Abyss Tower (`1.00 m` Summit)** | 1D-CNN Diffusion | 0.65 | 0.00 | 0.20 | 0.65 | 7.52 m | 1.37 m/s | **0.37 / 0.26** | 0.0 |
+| **7-Step Abyss Tower (`1.00 m` Summit)** | **Perceptive PPO** | **0.90** | **0.00** | 0.05 | **0.90** | **8.30 m** | **1.56 m/s** | 0.40 / 0.34 | 0.0 |
+| **Sheer `1.00 m` Cliff Drop (No Stairs)** | Open-Loop CPG | 0.00 | 0.00 | 0.00 | 0.00 | 1.37 m | 0.82 m/s | — | 0.0 |
+| **Sheer `1.00 m` Cliff Drop (No Stairs)** | Blind PPO | 0.00 | 0.00 | 0.00 | 0.00 | 1.70 m | 1.10 m/s | 0.51 / 0.44 | 0.0 |
+| **Sheer `1.00 m` Cliff Drop (No Stairs)** | Perceptive PPO | 0.90 | 0.00 | 0.00 | 0.90 | **2.35 m** | **1.35 m/s** | 0.41 / 0.35 | 0.0 |
+| **Sheer `1.00 m` Cliff Drop (No Stairs)** | **1D-CNN Diffusion** | **1.00** | **0.00** | **0.00** | **1.00** | 2.34 m | 1.31 m/s | **0.38 / 0.28** | 0.0 |
+| **Abyss Stepping Stones (0.20–0.22m)** | Open-Loop CPG | 0.05 | 0.00 | 0.55 | 0.05 | 1.14 m | 0.31 m/s | — | 0.0 |
+| **Abyss Stepping Stones (0.20–0.22m)** | Blind PPO | 1.00 | 0.00 | 0.00 | 1.00 | 1.86 m | 1.01 m/s | 0.47 / 0.38 | 0.0 |
+| **Abyss Stepping Stones (0.20–0.22m)** | 1D-CNN Diffusion | **1.00** | **0.00** | **0.00** | **1.00** | 1.93 m | 1.23 m/s | **0.45 / 0.34** | 0.0 |
+| **Abyss Stepping Stones (0.20–0.22m)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | **1.94 m** | **1.25 m/s** | 0.51 / 0.53 | 0.0 |
+| **Vertical Wall (34cm > Go2 Height)** | Open-Loop CPG | 0.35 | 0.00 | 0.20 | 0.00 | 0.68 m | 0.36 m/s | — | 0.15 |
+| **Vertical Wall (34cm > Go2 Height)** | Blind PPO | 1.00 | 0.00 | 0.00 | 1.00 | 2.64 m | 0.95 m/s | 0.50 / 0.41 | 0.0 |
+| **Vertical Wall (34cm > Go2 Height)** | 1D-CNN Diffusion | **1.00** | **0.00** | **0.00** | **1.00** | **2.72 m** | 1.35 m/s | **0.38 / 0.26** | 0.0 |
+| **Vertical Wall (34cm > Go2 Height)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | 2.71 m | **1.43 m/s** | 0.41 / 0.34 | 0.0 |
+| **3.2m Long Crouch Tunnel (0.275m)** | Open-Loop CPG | 0.05 | 0.00 | 0.70 | 0.00 | 0.70 m | 0.22 m/s | — | 0.4 |
+| **3.2m Long Crouch Tunnel (0.275m)** | Blind PPO | 1.00 | 0.00 | 0.00 | 0.65 | 4.23 m | 0.90 m/s | 0.46 / 0.41 | 0.4 |
+| **3.2m Long Crouch Tunnel (0.275m)** | 1D-CNN Diffusion | **1.00** | **0.00** | **0.00** | **1.00** | **4.25 m** | **1.48 m/s** | **0.35 / 0.24** | **0.0** |
+| **3.2m Long Crouch Tunnel (0.275m)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | **4.25 m** | 1.46 m/s | 0.39 / 0.35 | **0.0** |
+
+* **Aggregate Ablation Summary**: Over `140` scenario trials, **Perceptive Parkour PPO** achieves **136/140 (97.1%) clears** (`0.00` void deaths, `0.0` roof hits, `peak_z_m = 1.263 m` on the `1.00 m` tower, `0.90` on `sheer_drop_1m`) and **1D-CNN Diffusion** achieves **132/140 (94.3%) clears** (**`1.00` (`20/20`) on `sheer_drop_1m`** with the lowest action rate & jerk on every obstacle at `2.18 ms/chunk`), outperforming **Blind PPO** (**91/140 = 65.0%** scenario clears, **`0/20`** on both the `1.00 m` tower and `sheer_drop_1m`, `23.8%` full-lap completion) and **Open-Loop CPG** (**1/140 = 0.7%**).
+* **Interactive 3D Browser Demo**: Launch and open **[http://127.0.0.1:8080/](http://127.0.0.1:8080/)** to switch live between all **4 courses**, toggle **Perceptive PPO vs. 1D-CNN Diffusion vs. Blind PPO vs. Open-Loop CPG** at runtime, jump to any obstacle zone (including `Sheer Drop`), inject friction/payload shifts or `65–80 N` kicks, and watch live speed (`m/s`), smoothness (`Δa` / `Δ²a`), and the void-aware terrain grid & LiDAR HUD radar.
+
+---
+
+## Part 2: 2D Multi-Agent Tactical Decision Arena (PPO vs. Action Diffusion)
+
+**Learned navigation, foraging, and discrete split-attack control in a competitive, partially observed 2D arena (`envs/agar_env.py`, 30 Hz).**
 
 [![Watch the agents navigate and compete](docs/media/showcase/gameplay.gif)](docs/media/showcase/gameplay.mp4)
 
-**[48-second gameplay video at 2×](docs/media/showcase/gameplay.mp4)** · [Screenshots and demo gallery](docs/media.md) · [Benchmark protocol and raw results](docs/benchmarks.md) · [Run locally](#play-against-the-agents)
+**[48-second gameplay video at 2×](docs/media/showcase/gameplay.mp4)** · [Demo gallery](docs/media.md) · [Benchmark protocol and raw results](docs/benchmarks.md) · [Play locally](#play-against-the-agents)
 
-*Actual autonomous clashes at 2× speed, starting two playback seconds before the first capture. Blue: PPO; green: diffusion; amber: heuristic opponents; pink: virus hazards. The rectangle marks the spectator clash camera; red rings mark measured captures. The 30-second animation previews a 48.3-second video covering simulator time 23.3–120 seconds.*
+*Actual autonomous clashes at 2× speed. Blue: PPO; green: diffusion; amber: heuristic opponents; pink: virus hazards. The rectangle marks the spectator clash camera; red rings mark measured capture events.*
 
-## What this project explores
+---
 
-The arena makes navigation harder than steering toward a waypoint: agents have inertia, their speed changes with mass, nearby opponents can be threats or targets, and splitting changes both mobility and vulnerability. Each policy sees a **70-value local observation**, rather than the full map shown to spectators.
+## Architecture: Hybrid Neural Control + Analytical Safety Shield
 
-- **Continuous control:** choose thrust and steering at a 30 Hz simulation timestep.
-- **Limited sensing:** react to visible opponent pieces, relative motion, food, hazards, and boundaries.
-- **Discrete decisions:** learn when a split can capture a target without making the launched half too small.
-- **Interactive evaluation:** play alongside two PPO agents, two diffusion agents, and two heuristic opponents.
-
-The current deliverable is a **simulation research testbed**. Despite the historical “Sim2Real” name, physical robot transfer has not been demonstrated.
-
-## See what the agents do
-
-![A shared arena with an automatically focused clash camera and actual capture counts](docs/media/showcase/overview.png)
-
-The full-arena view and spectator zoom follow real encounters. Capture rings and event labels come from simulator consumption events. Policies still receive local numeric observations, not either rendered view.
-
-[![PPO and diffusion in separate active matches from identical initial conditions](docs/media/showcase/policy_comparison.gif)](docs/media/showcase/policy_comparison.mp4)
-
-**[PPO vs diffusion comparison — 60 seconds at 2×](docs/media/showcase/policy_comparison.mp4)**. Each rollout starts with the same positions, masses, food and hazards, with one learned focus agent and six reactive heuristic opponents. The opponents respond independently as the policies diverge. Zoom views, minimaps and focus-agent counters show captures, deaths and actual splits. This is a qualitative comparison, not a direct duel or an additional benchmark win-rate claim.
-
-## Accepted v3 capabilities: benchmarks
-
-These results describe the **accepted v3 models**, with no historical agents in the match roster. Twelve fresh 60-second matches each contain two PPO agents, two diffusion agents, and three heuristic opponents, with shuffled seats. Agents compete individually; sharing a policy does not make them a team.
-
-| Metric | PPO | Diffusion | Heuristic opponents |
-| --- | ---: | ---: | ---: |
-| Agent runs | 24 | 24 | 36 |
-| Mean final mass, simulation units | **51.7** | **47.6** | 31.5 |
-| Runs with no full death | **20/24 (83.3%)** | **21/24 (87.5%)** | 22/36 (61.1%) |
-| Opponent pieces captured per agent-minute | 0.71 | **0.88** | 0.42 |
-| Executed splits, total | 1 | 1 | 12 |
-| Mean policy inference on this Mac, CPU | 0.279 ms | 0.525 ms | 0.019 ms |
-
-Inference includes safety checks and was measured under parallel evaluation load; it excludes rendering and is not browser FPS. A full death means losing all pieces; respawns remain part of the match. Mass is a simulator quantity, not a physical measurement.
-
-![Current-agent growth, death-free runs, capture rate, and CPU inference latency](docs/media/showcase/benchmarks.png)
-
-A separate held-out split test contains **996 valid encounters per learned policy**. PPO captured **120/125 beneficial opportunities (96.0%)** and diffusion **119/126 (94.4%)** with a launched piece. Neither executed a split that violated the current safety checks. These percentages apply to known beneficial opportunities in that test; they are **not game win rates or general combat accuracy**.
-
-The agents still split rarely in ordinary matches. Corner escapes, close predator traps, and wall contacts remain weaknesses; skilled humans can beat them. Twelve simulator seeds do not establish broad generalization. See [definitions, confidence intervals, hardware context, and reproduction commands](docs/benchmarks.md).
-
-## How it works
+Each learned policy observes a **70-dimensional local ego-centric state vector** (relative food gradient, visible opponents' relative positions/velocities/masses, nearest hazards, boundary distances, and split state) at **30 Hz** and outputs `[thrust, steering, split_logit]`.
 
 ```mermaid
 flowchart LR
-    S[Local observation: 70 values] --> P[PPO: continuous actions]
-    S --> D[Diffusion: candidate action sequences]
-    D --> C[Return critic selects a sequence]
-    S --> B[Learned binary split head]
-    P --> G[Observation-based safety layer]
+    S[70-D Local Observation] --> P[PPO: HybridActorCritic]
+    S --> D[Diffusion: DDIM Action Sequences]
+    D --> C[Return Critic Ranking]
+    S --> B[BinarySplitHead]
+    P --> G[Explicit Safety Shield: safety_filter]
     C --> G
     B --> G
-    G --> E[Shared arena physics]
+    G --> E[Shared 2D Arena Physics]
     E --> S
 ```
 
-In accepted v3, PPO uses imitation initialization followed by reinforcement learning. Diffusion learns short action sequences from demonstrations; a return critic ranks candidates, and the agent executes a short prefix before replanning. Both use separately trained binary split decisions and a safety layer that can reject unsafe splits or alter movement near immediate hazards. Splitting is supervised using paired physical trials in which splitting captures a target earlier than holding. The experimental branch removes nonphysical split vetoes and continues learning from growth and death rewards; it retains movement assistance.
+* **PPO (`HybridActorCritic`)**: Imitation-initialized continuous thrust/steering actor paired with a binary split head and PPO fine-tuning.
+* **Action Diffusion (`AgarDiffusionPolicy`)**: Conditional DDIM policy generating 16-step action sequences, ranked by a learned return critic (`num_candidates=4`, `exec_horizon=3`) with an independent `BinarySplitHead`.
+* **Explicit Safety Shield (`src/arena_tactics.py`)**: During standard `v3` deployment, `safety_filter` overrides raw neural steering with an analytical potential-field controller (`teacher_action`) when a predator is within `3.2 × radius`, a wall is within `body_radius + 0.8`, or a virus is within `1.8 × radius`, and gates splits using an 18-step analytical trajectory check (`split_is_safe`). See the ablation below for what happens when the shield is removed.
 
-The models share the same observation contract and physics. Benchmark runs record seeds, individual agent outcomes, model hashes, and source hashes. The shared-match demonstration extends the first benchmark seed to 120 simulator seconds. The paired comparison uses seed 4200001. These active recordings are separate from the twelve 60-second benchmark matches.
+---
 
-## Play against the agents
+## Benchmarks & Honest Ablation
 
-From the repository root, using Python 3.9+:
+### 1. Mixed-Agent Arena Matches (Shielded `v3` System)
+Twelve 60-second matches (`1,800` steps each), **2 PPO + 2 Diffusion + 3 Heuristic opponents** with shuffled seats ([raw protocol & CI details](docs/benchmarks.md)):
+
+| Metric | PPO (`v3`) | Diffusion (`v3`) | Heuristic Opponents |
+| --- | ---: | ---: | ---: |
+| Agent runs | 24 | 24 | 36 |
+| Mean final mass (95% bootstrap CI) | **51.74** (45.56–57.57) | **47.57** (40.77–55.51) | 31.49 (27.68–36.18) |
+| Runs with zero full deaths | **20/24 (83.3%)** | **21/24 (87.5%)** | 22/36 (61.1%) |
+| Opponent pieces captured / agent-min | 0.708 (17 total) | **0.875** (21 total) | 0.417 (15 total) |
+| Executed splits (full match total) | 1 | 1 | 12 |
+| Mean CPU inference (`policy.predict`) | 0.279 ms | 0.525 ms | 0.019 ms |
+
+![Current-agent growth, death-free runs, capture rate, and CPU inference latency](docs/media/showcase/benchmarks.png)
+
+* **Isolated Split Encounter Benchmark:** On 996 randomized one-on-one encounters ([`outputs/split_combat_v3/combat_acceptance.json`](outputs/split_combat_v3/combat_acceptance.json)), PPO captured **120/125 (96.0%)** beneficial split opportunities and Diffusion captured **119/126 (94.4%)** with 0 safety-guard violations. In full 7-player matches, however, the conservative guard suppresses almost all splits (1 split per 24 agent-minutes).
+
+### 2. Ablation: Shielded (`v3`) vs. Physical-Only Splits vs. Pure Neural Control
+Measured across the same 8 paired development focus cases ([`docs/balanced_ppo.md`](docs/balanced_ppo.md)):
+
+| Policy Variant | Safety Shielding | Mean Final Mass | Full Deaths | Executed Splits |
+| --- | --- | ---: | ---: | ---: |
+| **Shielded `v3` (Default)** | Movement override + split guard | **73.58** | 0 | 1 |
+| **Learned Splits `v11` (30k steps)** | Movement override only; physical split constraints | 65.74 | 1 | 24 |
+| **Physical-Only Splits `v8`** | Movement override only; physical split constraints | 58.21 | 1 | 22 |
+| **Pure Neural PPO `v10` (Distilled warm-start)** | **None** (no steering override) | 56.64 | 2 | — |
+| **Pure Neural PPO `v9` (120k steps)** | **None** (no steering override) | 49.32 | 2 | — |
+| **Pure Neural PPO `v10` (241k steps)** | **None** (no steering override) | 42.33 | 4 | — |
+
+**Key takeaway:** The neural policies learn effective open-space foraging and value estimation, while reliable wall/predator avoidance in `v3` still depends significantly on the analytical `safety_filter`. Closing that pure-neural survival gap (via longer credit assignment horizons) remains open research ([`docs/balanced_ppo.md`](docs/balanced_ppo.md)).
+
+---
+
+## Play Against the Agents
+
+From the repository root (Python 3.9+):
 
 ```bash
 python -m pip install -r requirements.txt
 python scripts/play_agar_web.py --host 127.0.0.1 --port 8080
 ```
 
-Open **[localhost:8080](http://localhost:8080/)**. Move the mouse to steer, hold **W** to sprint, press **Space** to split, and press **R** to reset the match.
+Open **[http://127.0.0.1:8080/arena](http://127.0.0.1:8080/arena)**: move the mouse to steer, hold **W** to sprint, press **Space** to split, and press **R** to reset. Deployment weights are SHA-256 verified against `deployment.json` on startup, and `/status` exposes readiness, model hashes, and real-time simulation FPS. An explicit **`LIVE SPLIT ASSIST`** footer toggle (`POST /combat_assist`) defaults to `ON` in interactive play to enable aggressive opportunistic split-kills from observable state (the benchmark tables above evaluate the unmodified `v3` policies directly with assist `OFF`).
 
-Accepted weights are included in the repository. The server checks the deployment manifest and rejects missing, incompatible, or checksum-mismatched models. `/status` exposes readiness, model hashes, and the control timestep. The GitHub videos are recordings; the interactive game runs locally.
-
-To try the unaccepted balanced split checkpoint separately:
+To launch the experimental unshielded-split checkpoint (`v11`, without non-physical split vetoes) on a separate port:
 
 ```bash
 python scripts/play_agar_web.py --port 8081 --policy-dir outputs/balanced_split_v11/experimental
 ```
 
-Open [localhost:8081](http://localhost:8081/). Its banner explicitly shows the failed development growth gate; no unseen acceptance result is claimed.
+---
 
-## Reproduce and explore
+## Tests & Repository Map
 
-| Resource | What it contains |
-| --- | --- |
-| [Demo gallery](docs/media.md) | Gameplay and split videos, animations, screenshots, and recording provenance |
-| [Current benchmarks](docs/benchmarks.md) | Absolute metrics, test definitions, raw data, and commands |
-| [Navigation training and checkpoint history](docs/checkpoint_history_2026-10-27.md) | Training recipes and historical comparisons |
-| [Split training and limitations](docs/split_combat_results_2026-10-27.md) | Paired split/hold curriculum, acceptance gates, and failure modes |
-| [Balanced PPO continuation](docs/balanced_ppo.md) | Controlled same-seat comparisons, rejected movement trials, split learning and experimental preview |
-| [Current benchmark data](outputs/showcase_v1/benchmark.json) | All twelve match results, time series, seeds, and hashes |
-| [Training and simulator source](src/) | PPO, diffusion, inference wrappers, benchmarks, and diagnostics |
+Run the full regression test suite:
 
-Run existing regression checks with `python -m unittest discover -s tests -v`. To recreate the media, install the optional [media-build dependencies](requirements-media.txt) and follow the [gallery instructions](docs/media.md#rebuild-the-showcase).
+```bash
+PYTHONPATH=. python -m unittest discover -s tests -v
+```
+
+| Path | Contents |
+| :--- | :--- |
+| `envs/agar_env.py`, `envs/arena_config.py` | 70-D partially observable 2D multi-agent arena and reward/physics configuration |
+| `src/arena_policies.py`, `src/arena_tactics.py` | Versioned policy loaders (`ArenaPPO`, `ArenaDiffusion`) and `safety_filter` / `teacher_action` |
+| `src/agar_diffusion_policy.py`, `src/train_champion_ppo.py` | DDIM action diffusion model + return critic and `HybridActorCritic` PPO |
+| `src/benchmark_showcase.py`, `scripts/play_agar_web.py` | Reproducible 12-match benchmark harness and interactive FastAPI/MJPEG game server |
+| `docs/benchmarks.md`, `docs/balanced_ppo.md` | Raw benchmark definitions, confidence intervals, and pure-neural ablation studies |

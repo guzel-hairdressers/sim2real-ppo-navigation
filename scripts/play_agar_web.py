@@ -34,17 +34,31 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from typing import Optional
 from envs.arena_config import ArenaConfig
+from src.arena_tactics import context
 from src.learned_risk import load_policy
 from src.heuristic_agent import MasterHeuristicAgarBot
+from src.quadruped_web import QUADRUPED_HTML, QuadrupedWebManager
 from scripts.render_agar_demo import draw_glowing_cell, draw_spiked_virus
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("AgarWebArena")
 
+quadruped_mgr = None
+
+
+def _get_quadruped_mgr() -> QuadrupedWebManager:
+    global quadruped_mgr
+    if quadruped_mgr is None:
+        quadruped_mgr = QuadrupedWebManager()
+    quadruped_mgr.ensure_started()
+    return quadruped_mgr
+
+
 @asynccontextmanager
 async def lifespan(app):
-    global arena_mgr, sim_thread
+    global arena_mgr, sim_thread, quadruped_mgr
     torch.set_num_threads(1)
     arena_mgr = ArenaGameManager()
     sim_thread = threading.Thread(target=arena_mgr.run_loop, daemon=True)
@@ -54,6 +68,9 @@ async def lifespan(app):
     finally:
         arena_mgr.is_running = False
         sim_thread.join(timeout=5)
+        if quadruped_mgr is not None:
+            quadruped_mgr.stop()
+            quadruped_mgr = None
 
 
 app = FastAPI(title="Playable Agar.io AI Arena", description="Human vs Trained Neural Bots", lifespan=lifespan)
@@ -107,6 +124,51 @@ class HumanActionState:
 human_state = HumanActionState()
 
 
+def _apply_live_split_instinct(obs: np.ndarray, action: np.ndarray) -> np.ndarray:
+    """Turn safe close-range mass advantages in live arena play into active split-kills."""
+    out = np.asarray(action, dtype=np.float32).copy()
+    mass, radius, threat, prey, post_threat, largest = context(obs)
+    can_split = obs[4] > 0.5
+    if not (can_split and prey[5] > 0.0):
+        return out
+    half = largest / 2.0
+    target = float(prey[4]) * 150.0
+    can_eat_with_split = (mass >= 36.0) and (half >= target + 4.0) and (half >= 1.20 * target)
+    no_close_predator = (
+        (threat[5] <= 0.0 or threat[5] * radius > 3.3)
+        and (post_threat[5] <= 0.0 or post_threat[5] * radius > 2.8)
+    )
+    no_hazard = (obs[34] * radius >= 1.8) and not (obs[37] > 0.5 and obs[36] * radius < 2.2)
+    if not (can_eat_with_split and no_close_predator and no_hazard):
+        return out
+
+    dist = float(prey[5]) * radius
+    rel_v = np.asarray(prey[2:4], dtype=float) + (np.asarray(obs[60:62], dtype=float) if len(obs) >= 70 else 0.0)
+    lead = np.asarray(prey[:2], dtype=float) * radius + rel_v * 6.0 * 0.22
+    lead_angle = math.atan2(float(lead[1]), float(lead[0]))
+    aim_angle = math.atan2(float(prey[1]), float(prey[0]))
+
+    if 0.60 <= dist <= 3.30 and abs(aim_angle) <= 0.65:
+        out[0] = 1.0
+        out[1] = float(np.clip(lead_angle / 0.42, -1.0, 1.0))
+
+    if 0.60 <= dist <= 2.75 and abs(aim_angle) <= 0.30:
+        pos = np.array([0.35 * math.sqrt(half / 15.0) * 1.6, 0.0], dtype=float)
+        target_pos = np.asarray(prey[:2], dtype=float) * radius
+        target_v = rel_v * 6.0
+        velocity = 4.8
+        terminal = min(2.2, 1.7 * (15.0 / half) ** 0.4) * 1.35
+        capture = 0.35 * math.sqrt(half / 15.0) + 0.07 * math.sqrt(max(1.0, target) / 15.0)
+        for _ in range(18):
+            velocity += (terminal - velocity) * (3.5 / 30.0)
+            pos[0] += velocity / 30.0
+            target_pos += target_v / 30.0
+            if float(np.linalg.norm(pos - target_pos)) < capture * 1.05:
+                out[2] = 1.0
+                break
+    return out
+
+
 class ArenaGameManager:
     """Manages continuous environment stepping and rendering for the web stream."""
 
@@ -121,6 +183,7 @@ class ArenaGameManager:
         self.is_running = True
         self.last_error = None
         self.processing_fps = 0.
+        self.live_split_assist = True
         self._init_arena()
 
     def _init_arena(self):
@@ -183,7 +246,8 @@ class ArenaGameManager:
                 actions = {"player_0": h_action}
                 for pid in ["player_1", "player_2", "player_3", "player_4", "player_5", "player_6"]:
                     _, agent, _ = self.competitors[pid]
-                    actions[pid] = agent.predict(self.obs_dict[pid], deterministic=True)
+                    raw_bot_act = agent.predict(self.obs_dict[pid], deterministic=True)
+                    actions[pid] = _apply_live_split_instinct(self.obs_dict[pid], raw_bot_act) if self.live_split_assist else raw_bot_act
 
                 previous_deaths = {pid: p.deaths for pid, p in self.env.players.items()}
                 self.obs_dict, _, _, _, _ = self.env.step(actions)
@@ -275,6 +339,9 @@ class ArenaGameManager:
                 cv2.line(frame, (main_w, 0), (main_w, total_h), (30, 41, 59), 2)
                 cv2.putText(hud_view, "AGAR.IO BATTLEGROUND", (20, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (56, 189, 248), 2, cv2.LINE_AA)
                 cv2.putText(hud_view, "2 PPO + 2 DIFF + 2 HEURISTIC + YOU", (20, 56), cv2.FONT_HERSHEY_SIMPLEX, 0.33, (148, 163, 184), 1, cv2.LINE_AA)
+                assist_txt = "BOT SPLIT: LIVE ASSIST ON" if self.live_split_assist else "BOT SPLIT: STRICT V3 POLICY"
+                assist_col = (245, 158, 11) if self.live_split_assist else (52, 211, 153)
+                cv2.putText(hud_view, assist_txt, (20, 68), cv2.FONT_HERSHEY_SIMPLEX, 0.32, assist_col, 1, cv2.LINE_AA)
 
                 # Human Stats Card
                 cv2.rectangle(hud_view, (15, 72), (total_w - main_w - 15, 186), (15, 23, 42), -1)
@@ -333,8 +400,19 @@ async def arena_status():
             'control_dt': arena_mgr.env.dt, 'simulation_seconds': arena_mgr.env.step_count*arena_mgr.env.dt,
             'processing_capacity_fps': round(arena_mgr.processing_fps, 1),
             'split_control': arena_mgr.model_manifest.get('split_control', 'legacy_risk_filter'),
+            'live_split_assist': bool(arena_mgr.live_split_assist),
             'acceptance_status': arena_mgr.model_manifest.get('acceptance_status', 'accepted'),
             'models': arena_mgr.model_manifest['models']}
+
+
+class CombatAssistInput(BaseModel):
+    enabled: bool
+
+
+@app.post("/combat_assist")
+async def toggle_combat_assist(cfg: CombatAssistInput):
+    arena_mgr.live_split_assist = bool(cfg.enabled)
+    return {"status": "ok", "live_split_assist": arena_mgr.live_split_assist}
 
 
 class ControlInput(BaseModel):
@@ -370,8 +448,80 @@ async def video_feed():
     return StreamingResponse(frame_generator(), media_type="multipart/x-mixed-replace; boundary=frame")
 
 
+class QuadrupedCommandInput(BaseModel):
+    vx: Optional[float] = None
+    vy: Optional[float] = None
+    yaw_rate: Optional[float] = None
+    target_height: Optional[float] = None
+    friction: Optional[float] = None
+    payload: Optional[float] = None
+    policy: Optional[str] = None
+    camera_mode: Optional[str] = None
+    stress_test: Optional[bool] = None
+    auto_nav: Optional[bool] = None
+    course: Optional[str] = None
+    zone: Optional[str] = None
+
+
+class QuadrupedKickInput(BaseModel):
+    force_x: float = 0.0
+    force_y: float = 65.0
+    duration_steps: int = 8
+
+
 @app.get("/", response_class=HTMLResponse)
-async def serve_index():
+@app.get("/quadruped", response_class=HTMLResponse)
+async def serve_quadruped():
+    _get_quadruped_mgr()
+    return HTMLResponse(QUADRUPED_HTML)
+
+
+@app.get("/api/quadruped/status")
+async def quadruped_status():
+    return _get_quadruped_mgr().status_snapshot()
+
+
+@app.post("/api/quadruped/command")
+async def quadruped_command(ctrl: QuadrupedCommandInput):
+    _get_quadruped_mgr().set_controls(
+        vx=ctrl.vx, vy=ctrl.vy, yaw_rate=ctrl.yaw_rate,
+        target_height=ctrl.target_height,
+        friction=ctrl.friction, payload=ctrl.payload, policy=ctrl.policy,
+        camera_mode=ctrl.camera_mode, stress_test=ctrl.stress_test,
+        auto_nav=ctrl.auto_nav, course=ctrl.course, zone=ctrl.zone,
+    )
+    return {"status": "ok"}
+
+
+@app.post("/api/quadruped/kick")
+async def quadruped_kick(kick: QuadrupedKickInput):
+    _get_quadruped_mgr().kick(kick.force_x, kick.force_y, kick.duration_steps)
+    return {"status": "kicked", "force": [kick.force_x, kick.force_y]}
+
+
+@app.post("/api/quadruped/reset")
+async def quadruped_reset():
+    _get_quadruped_mgr().request_reset()
+    return {"status": "resetting"}
+
+
+@app.get("/api/quadruped/stream")
+async def quadruped_stream():
+    mgr = _get_quadruped_mgr()
+
+    def frame_generator():
+        while mgr.is_running:
+            with mgr.lock:
+                jpg = mgr.latest_jpeg
+            if jpg:
+                yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+            time.sleep(0.04)
+
+    return StreamingResponse(frame_generator(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+
+@app.get("/arena", response_class=HTMLResponse)
+async def serve_arena():
     page="""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -391,7 +541,7 @@ async def serve_index():
 <body>
   <header>
     <div><strong style="color:#38bdf8;">AGAR.IO BATTLEGROUND</strong> // Human vs. 2 PPO + 2 Diffusion + 2 Heuristics</div>
-    <div>STATUS: <span class="badge">LIVE 30 FPS</span></div>
+    <div><a href="/" style="background:#0284c7;color:#fff;padding:4px 10px;border-radius:5px;text-decoration:none;margin-right:10px;">&larr; 3D MuJoCo Quadruped</a>STATUS: <span class="badge">LIVE 30 FPS</span></div>
   </header>
 
   <div id="arenaContainer">
@@ -402,16 +552,28 @@ async def serve_index():
     <span>Steer: <strong>Move Mouse</strong></span>
     <span>Split Attack: <strong>SPACEBAR</strong></span>
     <span>Turbo Sprint: <strong>Hold W</strong></span>
+    <button id="btnAssist" style="background:#b45309; color:#fff; border:none; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:'JetBrains Mono', monospace; font-size:12px;">LIVE SPLIT ASSIST: ON</button>
     <button id="btnRespawn" style="background:#0284c7; color:#fff; border:none; padding:3px 10px; border-radius:4px; cursor:pointer; font-family:'JetBrains Mono', monospace; font-size:12px; transition:background 0.15s;">RESPAWN (R)</button>
   </footer>
 
   <script>
     const container = document.getElementById('arenaContainer');
     const btnRespawn = document.getElementById('btnRespawn');
+    const btnAssist = document.getElementById('btnAssist');
+    let assistOn = true;
     let isSprint = false;
     let isSplitPending = false;
     let lastDx = 0;
     let lastDy = 0;
+
+    if (btnAssist) {
+      btnAssist.addEventListener('click', () => {
+        assistOn = !assistOn;
+        btnAssist.textContent = 'LIVE SPLIT ASSIST: ' + (assistOn ? 'ON' : 'OFF');
+        btnAssist.style.background = assistOn ? '#b45309' : '#334155';
+        fetch('/combat_assist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: assistOn }) }).catch(() => {});
+      });
+    }
 
     // Center of main game viewport (880px of 1200px)
     const mainViewW = 880;
@@ -485,10 +647,10 @@ def main():
     os.environ['ARENA_POLICY_DIR'] = args.policy_dir
 
     print("\n" + "=" * 70)
-    print("  AGAR.IO AI ARENA // PLAYABLE HUMAN VS NEURAL CHAMPIONS WEB SERVER")
+    print("  SIM2REAL ROBOTICS LAB // MUJOCO QUADRUPED & MULTI-AGENT ARENA SERVER")
     print("=" * 70)
-    print(f"  • Play in Browser : http://{args.host}:{args.port}")
-    print("  • Controls        : Mouse (Steer & Thrust), SPACEBAR (Split), W (Sprint)")
+    print(f"  • 3D MuJoCo Quadruped : http://{args.host}:{args.port}/")
+    print(f"  • 2D Agar.io Arena    : http://{args.host}:{args.port}/arena")
     print("=" * 70 + "\n")
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

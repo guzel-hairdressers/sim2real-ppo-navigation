@@ -1,0 +1,1110 @@
+{
+  "metadata": {
+    "n_episodes_per_scenario": 20,
+    "perceptive_train_steps": 12812288,
+    "blind_train_steps": 6684672,
+    "obs_dim": 91,
+    "action_dim": 17,
+    "courses": [
+      "void_parkour",
+      "staggered_tower",
+      "full_gauntlet",
+      "hurdle_tunnel"
+    ],
+    "diffusion_obs_horizon": 2,
+    "diffusion_action_horizon": 8,
+    "diffusion_exec_horizon": 2,
+    "diffusion_ddim_steps": 4,
+    "diffusion_chunk_latency_ms": 2.18
+  },
+  "full_lap_eval": {
+    "open_loop_cpg_prior": {
+      "void_parkour": {
+        "n_episodes": 20,
+        "finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 1.67,
+        "mean_steps": 203.6,
+        "mean_vx_mps": 0.427,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 5.49,
+        "reasons": {
+          "stall": 15,
+          "fall": 5
+        },
+        "top_fail_wp": [
+          1,
+          16
+        ]
+      },
+      "staggered_tower": {
+        "n_episodes": 20,
+        "finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 1.08,
+        "mean_steps": 269.1,
+        "mean_vx_mps": 0.411,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 5.83,
+        "reasons": {
+          "stall": 9,
+          "void": 2,
+          "fall": 9
+        },
+        "top_fail_wp": [
+          0,
+          18
+        ]
+      },
+      "full_gauntlet": {
+        "n_episodes": 20,
+        "finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 3.04,
+        "mean_steps": 705.3,
+        "mean_vx_mps": 0.383,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 5.86,
+        "reasons": {
+          "stall": 11,
+          "timeout": 4,
+          "fall": 5
+        },
+        "top_fail_wp": [
+          0,
+          19
+        ]
+      },
+      "hurdle_tunnel": {
+        "n_episodes": 20,
+        "finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 1.38,
+        "mean_steps": 220.5,
+        "mean_vx_mps": 0.345,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 5.93,
+        "reasons": {
+          "stall": 8,
+          "fall": 12
+        },
+        "top_fail_wp": [
+          0,
+          19
+        ]
+      }
+    },
+    "blind_proprioceptive_ppo": {
+      "void_parkour": {
+        "n_episodes": 20,
+        "finish_rate": 0.05,
+        "finish_ci95": [
+          0.0,
+          0.15
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 7.98,
+        "mean_steps": 399.1,
+        "mean_vx_mps": 0.866,
+        "mean_action_rate": 0.461,
+        "mean_action_jerk": 0.373,
+        "mean_torque_rms": 7.36,
+        "reasons": {
+          "fall": 13,
+          "stall": 6,
+          "FINISH": 1
+        },
+        "top_fail_wp": [
+          9,
+          11
+        ]
+      },
+      "staggered_tower": {
+        "n_episodes": 20,
+        "finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 8.15,
+        "mean_steps": 447.2,
+        "mean_vx_mps": 0.887,
+        "mean_action_rate": 0.463,
+        "mean_action_jerk": 0.354,
+        "mean_torque_rms": 7.19,
+        "reasons": {
+          "stall": 3,
+          "fall": 17
+        },
+        "top_fail_wp": [
+          8,
+          15
+        ]
+      },
+      "full_gauntlet": {
+        "n_episodes": 20,
+        "finish_rate": 0.75,
+        "finish_ci95": [
+          0.55,
+          0.95
+        ],
+        "clean_roof_rate": 0.9,
+        "mean_progress_m": 25.3,
+        "mean_steps": 1154.8,
+        "mean_vx_mps": 1.081,
+        "mean_action_rate": 0.473,
+        "mean_action_jerk": 0.383,
+        "mean_torque_rms": 7.38,
+        "reasons": {
+          "roof": 2,
+          "FINISH": 15,
+          "fall": 3
+        },
+        "top_fail_wp": [
+          3,
+          3
+        ]
+      },
+      "hurdle_tunnel": {
+        "n_episodes": 20,
+        "finish_rate": 0.15,
+        "finish_ci95": [
+          0.0,
+          0.35
+        ],
+        "clean_roof_rate": 0.2,
+        "mean_progress_m": 28.27,
+        "mean_steps": 1347.5,
+        "mean_vx_mps": 1.067,
+        "mean_action_rate": 0.472,
+        "mean_action_jerk": 0.39,
+        "mean_torque_rms": 7.7,
+        "reasons": {
+          "FINISH": 3,
+          "roof": 15,
+          "fall": 2
+        },
+        "top_fail_wp": [
+          0,
+          15
+        ]
+      }
+    },
+    "perceptive_parkour_ppo": {
+      "void_parkour": {
+        "n_episodes": 20,
+        "finish_rate": 0.8,
+        "finish_ci95": [
+          0.6,
+          0.95
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 24.45,
+        "mean_steps": 814.2,
+        "mean_vx_mps": 1.515,
+        "mean_action_rate": 0.41,
+        "mean_action_jerk": 0.381,
+        "mean_torque_rms": 6.89,
+        "reasons": {
+          "FINISH": 16,
+          "fall": 1,
+          "stall": 3
+        },
+        "top_fail_wp": [
+          6,
+          3
+        ]
+      },
+      "staggered_tower": {
+        "n_episodes": 20,
+        "finish_rate": 0.7,
+        "finish_ci95": [
+          0.5,
+          0.85
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 25.36,
+        "mean_steps": 832.2,
+        "mean_vx_mps": 1.582,
+        "mean_action_rate": 0.385,
+        "mean_action_jerk": 0.336,
+        "mean_torque_rms": 6.86,
+        "reasons": {
+          "fall": 6,
+          "FINISH": 14
+        },
+        "top_fail_wp": [
+          9,
+          4
+        ]
+      },
+      "full_gauntlet": {
+        "n_episodes": 20,
+        "finish_rate": 0.9,
+        "finish_ci95": [
+          0.75,
+          1.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 26.69,
+        "mean_steps": 886.0,
+        "mean_vx_mps": 1.587,
+        "mean_action_rate": 0.359,
+        "mean_action_jerk": 0.291,
+        "mean_torque_rms": 6.68,
+        "reasons": {
+          "FINISH": 18,
+          "fall": 2
+        },
+        "top_fail_wp": [
+          3,
+          2
+        ]
+      },
+      "hurdle_tunnel": {
+        "n_episodes": 20,
+        "finish_rate": 1.0,
+        "finish_ci95": [
+          1.0,
+          1.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 29.07,
+        "mean_steps": 932.4,
+        "mean_vx_mps": 1.625,
+        "mean_action_rate": 0.368,
+        "mean_action_jerk": 0.308,
+        "mean_torque_rms": 6.61,
+        "reasons": {
+          "FINISH": 20
+        },
+        "top_fail_wp": null
+      }
+    },
+    "perceptive_diffusion_policy": {
+      "void_parkour": {
+        "n_episodes": 20,
+        "finish_rate": 0.7,
+        "finish_ci95": [
+          0.5,
+          0.9
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 24.77,
+        "mean_steps": 846.1,
+        "mean_vx_mps": 1.53,
+        "mean_action_rate": 0.371,
+        "mean_action_jerk": 0.264,
+        "mean_torque_rms": 6.86,
+        "reasons": {
+          "FINISH": 14,
+          "fall": 4,
+          "stall": 2
+        },
+        "top_fail_wp": [
+          9,
+          3
+        ]
+      },
+      "staggered_tower": {
+        "n_episodes": 20,
+        "finish_rate": 0.35,
+        "finish_ci95": [
+          0.15,
+          0.55
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 16.51,
+        "mean_steps": 565.5,
+        "mean_vx_mps": 1.494,
+        "mean_action_rate": 0.36,
+        "mean_action_jerk": 0.261,
+        "mean_torque_rms": 6.77,
+        "reasons": {
+          "fall": 10,
+          "FINISH": 7,
+          "stall": 3
+        },
+        "top_fail_wp": [
+          9,
+          8
+        ]
+      },
+      "full_gauntlet": {
+        "n_episodes": 20,
+        "finish_rate": 0.85,
+        "finish_ci95": [
+          0.65,
+          1.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 25.78,
+        "mean_steps": 834.1,
+        "mean_vx_mps": 1.606,
+        "mean_action_rate": 0.34,
+        "mean_action_jerk": 0.228,
+        "mean_torque_rms": 6.64,
+        "reasons": {
+          "FINISH": 17,
+          "fall": 3
+        },
+        "top_fail_wp": [
+          3,
+          2
+        ]
+      },
+      "hurdle_tunnel": {
+        "n_episodes": 20,
+        "finish_rate": 0.9,
+        "finish_ci95": [
+          0.75,
+          1.0
+        ],
+        "clean_roof_rate": 1.0,
+        "mean_progress_m": 27.58,
+        "mean_steps": 908.6,
+        "mean_vx_mps": 1.577,
+        "mean_action_rate": 0.34,
+        "mean_action_jerk": 0.228,
+        "mean_torque_rms": 6.63,
+        "reasons": {
+          "FINISH": 18,
+          "fall": 2
+        },
+        "top_fail_wp": [
+          9,
+          1
+        ]
+      }
+    }
+  },
+  "open_loop_cpg_prior": {
+    "void_chasms": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.55,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 1.108,
+      "peak_z_m": 0.339,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.283,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 6.04,
+      "mean_return": -90.05,
+      "mean_steps": 196.0
+    },
+    "staggered_vertical_4step": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.9,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 0.246,
+      "peak_z_m": 0.389,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.034,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 6.1,
+      "mean_return": -105.84,
+      "mean_steps": 178.5
+    },
+    "tower_5step_80cm": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.05,
+      "stall_rate": 0.5,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 0.458,
+      "peak_z_m": 0.389,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.173,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 6.0,
+      "mean_return": -163.91,
+      "mean_steps": 168.3
+    },
+    "sheer_drop_1m": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 1.367,
+      "peak_z_m": 1.337,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.819,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 5.47,
+      "mean_return": 27.53,
+      "mean_steps": 94.7
+    },
+    "stepping_stones_void": {
+      "n_episodes": 20,
+      "survival_rate": 0.05,
+      "survival_ci95": [
+        0.0,
+        0.15
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.55,
+      "clear_rate": 0.05,
+      "clear_ci95": [
+        0.0,
+        0.15
+      ],
+      "mean_progress_m": 1.144,
+      "peak_z_m": 0.336,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.308,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 6.02,
+      "mean_return": -84.95,
+      "mean_steps": 186.4
+    },
+    "vertical_wall_32cm": {
+      "n_episodes": 20,
+      "survival_rate": 0.35,
+      "survival_ci95": [
+        0.15,
+        0.5512
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.2,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 0.675,
+      "peak_z_m": 0.402,
+      "mean_roof_hits": 0.15,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.357,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 5.79,
+      "mean_return": -528.77,
+      "mean_steps": 236.8
+    },
+    "tunnel_crouch_3m": {
+      "n_episodes": 20,
+      "survival_rate": 0.05,
+      "survival_ci95": [
+        0.0,
+        0.15
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.7,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 0.702,
+      "peak_z_m": 0.368,
+      "mean_roof_hits": 0.4,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.22,
+      "mean_action_rate": 0.0,
+      "mean_action_jerk": 0.0,
+      "mean_torque_rms": 6.79,
+      "mean_return": -48.84,
+      "mean_steps": 161.7
+    }
+  },
+  "blind_proprioceptive_ppo": {
+    "void_chasms": {
+      "n_episodes": 20,
+      "survival_rate": 0.9,
+      "survival_ci95": [
+        0.75,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.05,
+      "clear_rate": 0.9,
+      "clear_ci95": [
+        0.75,
+        1.0
+      ],
+      "mean_progress_m": 2.943,
+      "peak_z_m": 0.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.09,
+      "mean_action_rate": 0.474,
+      "mean_action_jerk": 0.385,
+      "mean_torque_rms": 6.79,
+      "mean_return": 139.58,
+      "mean_steps": 130.6
+    },
+    "staggered_vertical_4step": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 3.994,
+      "peak_z_m": 0.743,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.886,
+      "mean_action_rate": 0.463,
+      "mean_action_jerk": 0.355,
+      "mean_torque_rms": 7.03,
+      "mean_return": 215.56,
+      "mean_steps": 225.8
+    },
+    "tower_5step_80cm": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 7.852,
+      "peak_z_m": 1.204,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.997,
+      "mean_action_rate": 0.469,
+      "mean_action_jerk": 0.352,
+      "mean_torque_rms": 6.99,
+      "mean_return": 361.53,
+      "mean_steps": 389.3
+    },
+    "sheer_drop_1m": {
+      "n_episodes": 20,
+      "survival_rate": 0.0,
+      "survival_ci95": [
+        0.0,
+        0.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.0,
+      "clear_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_progress_m": 1.701,
+      "peak_z_m": 1.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.104,
+      "mean_action_rate": 0.514,
+      "mean_action_jerk": 0.439,
+      "mean_torque_rms": 6.65,
+      "mean_return": 18.79,
+      "mean_steps": 74.7
+    },
+    "stepping_stones_void": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 1.862,
+      "peak_z_m": 0.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.006,
+      "mean_action_rate": 0.465,
+      "mean_action_jerk": 0.379,
+      "mean_torque_rms": 6.88,
+      "mean_return": 95.49,
+      "mean_steps": 89.9
+    },
+    "vertical_wall_32cm": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 2.641,
+      "peak_z_m": 0.547,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.952,
+      "mean_action_rate": 0.502,
+      "mean_action_jerk": 0.408,
+      "mean_torque_rms": 7.0,
+      "mean_return": 114.54,
+      "mean_steps": 142.8
+    },
+    "tunnel_crouch_3m": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.65,
+      "clear_ci95": [
+        0.45,
+        0.85
+      ],
+      "mean_progress_m": 4.232,
+      "peak_z_m": 0.326,
+      "mean_roof_hits": 0.4,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 0.896,
+      "mean_action_rate": 0.462,
+      "mean_action_jerk": 0.41,
+      "mean_torque_rms": 8.65,
+      "mean_return": 203.37,
+      "mean_steps": 231.2
+    }
+  },
+  "perceptive_parkour_ppo": {
+    "void_chasms": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 3.091,
+      "peak_z_m": 0.33,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.277,
+      "mean_action_rate": 0.46,
+      "mean_action_jerk": 0.496,
+      "mean_torque_rms": 7.08,
+      "mean_return": 136.62,
+      "mean_steps": 118.2
+    },
+    "staggered_vertical_4step": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 4.124,
+      "peak_z_m": 0.83,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.278,
+      "mean_action_rate": 0.407,
+      "mean_action_jerk": 0.357,
+      "mean_torque_rms": 7.08,
+      "mean_return": 215.71,
+      "mean_steps": 161.8
+    },
+    "tower_5step_80cm": {
+      "n_episodes": 20,
+      "survival_rate": 0.9,
+      "survival_ci95": [
+        0.75,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.05,
+      "clear_rate": 0.9,
+      "clear_ci95": [
+        0.75,
+        1.0
+      ],
+      "mean_progress_m": 8.302,
+      "peak_z_m": 1.263,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.561,
+      "mean_action_rate": 0.396,
+      "mean_action_jerk": 0.343,
+      "mean_torque_rms": 6.89,
+      "mean_return": 411.31,
+      "mean_steps": 270.4
+    },
+    "sheer_drop_1m": {
+      "n_episodes": 20,
+      "survival_rate": 0.9,
+      "survival_ci95": [
+        0.75,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.9,
+      "clear_ci95": [
+        0.75,
+        1.0
+      ],
+      "mean_progress_m": 2.349,
+      "peak_z_m": 1.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.353,
+      "mean_action_rate": 0.407,
+      "mean_action_jerk": 0.351,
+      "mean_torque_rms": 7.57,
+      "mean_return": 102.65,
+      "mean_steps": 88.2
+    },
+    "stepping_stones_void": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 1.943,
+      "peak_z_m": 0.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.252,
+      "mean_action_rate": 0.51,
+      "mean_action_jerk": 0.534,
+      "mean_torque_rms": 7.08,
+      "mean_return": 81.47,
+      "mean_steps": 75.0
+    },
+    "vertical_wall_32cm": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 2.705,
+      "peak_z_m": 0.628,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.428,
+      "mean_action_rate": 0.413,
+      "mean_action_jerk": 0.343,
+      "mean_torque_rms": 7.0,
+      "mean_return": 123.24,
+      "mean_steps": 98.4
+    },
+    "tunnel_crouch_3m": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 4.249,
+      "peak_z_m": 0.324,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.458,
+      "mean_action_rate": 0.391,
+      "mean_action_jerk": 0.352,
+      "mean_torque_rms": 6.05,
+      "mean_return": 239.09,
+      "mean_steps": 145.8
+    }
+  },
+  "perceptive_diffusion_policy": {
+    "void_chasms": {
+      "n_episodes": 20,
+      "survival_rate": 0.95,
+      "survival_ci95": [
+        0.85,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 0.95,
+      "clear_ci95": [
+        0.85,
+        1.0
+      ],
+      "mean_progress_m": 3.058,
+      "peak_z_m": 0.328,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.321,
+      "mean_action_rate": 0.41,
+      "mean_action_jerk": 0.335,
+      "mean_torque_rms": 6.99,
+      "mean_return": 126.87,
+      "mean_steps": 113.2
+    },
+    "staggered_vertical_4step": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 4.116,
+      "peak_z_m": 0.823,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.285,
+      "mean_action_rate": 0.381,
+      "mean_action_jerk": 0.257,
+      "mean_torque_rms": 7.1,
+      "mean_return": 210.29,
+      "mean_steps": 161.5
+    },
+    "tower_5step_80cm": {
+      "n_episodes": 20,
+      "survival_rate": 0.65,
+      "survival_ci95": [
+        0.45,
+        0.85
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.2,
+      "clear_rate": 0.65,
+      "clear_ci95": [
+        0.45,
+        0.85
+      ],
+      "mean_progress_m": 7.52,
+      "peak_z_m": 1.18,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.374,
+      "mean_action_rate": 0.367,
+      "mean_action_jerk": 0.264,
+      "mean_torque_rms": 6.91,
+      "mean_return": 338.25,
+      "mean_steps": 276.1
+    },
+    "sheer_drop_1m": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 2.34,
+      "peak_z_m": 1.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.31,
+      "mean_action_rate": 0.375,
+      "mean_action_jerk": 0.275,
+      "mean_torque_rms": 7.33,
+      "mean_return": 102.78,
+      "mean_steps": 98.0
+    },
+    "stepping_stones_void": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 1.927,
+      "peak_z_m": 0.326,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.232,
+      "mean_action_rate": 0.45,
+      "mean_action_jerk": 0.34,
+      "mean_torque_rms": 7.06,
+      "mean_return": 85.93,
+      "mean_steps": 75.8
+    },
+    "vertical_wall_32cm": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 2.72,
+      "peak_z_m": 0.617,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.346,
+      "mean_action_rate": 0.378,
+      "mean_action_jerk": 0.263,
+      "mean_torque_rms": 6.95,
+      "mean_return": 122.64,
+      "mean_steps": 105.0
+    },
+    "tunnel_crouch_3m": {
+      "n_episodes": 20,
+      "survival_rate": 1.0,
+      "survival_ci95": [
+        1.0,
+        1.0
+      ],
+      "void_death_rate": 0.0,
+      "stall_rate": 0.0,
+      "clear_rate": 1.0,
+      "clear_ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_progress_m": 4.254,
+      "peak_z_m": 0.325,
+      "mean_roof_hits": 0.0,
+      "mean_wall_hits": 0.0,
+      "mean_vx_mps": 1.482,
+      "mean_action_rate": 0.348,
+      "mean_action_jerk": 0.243,
+      "mean_torque_rms": 5.99,
+      "mean_return": 243.1,
+      "mean_steps": 143.8
+    }
+  }
+}

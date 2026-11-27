@@ -15,7 +15,7 @@ class ArenaWebTests(unittest.TestCase):
             status=client.get('/status').json()
             self.assertEqual(status['split_control'],'learned_risk_physical_only')
             self.assertEqual(status['acceptance_status'],'experimental_failed_ppo_survival_gate')
-            self.assertIn('Experimental learned splits',client.get('/').text)
+            self.assertIn('Experimental learned splits',client.get('/arena').text)
 
     def test_accepted_models_render_and_controls_reset(self):
         import scripts.play_agar_web as web
@@ -32,7 +32,7 @@ class ArenaWebTests(unittest.TestCase):
             self.assertEqual(set(status['models']), {'ppo', 'diffusion', 'critic'})
             image = cv2.imdecode(np.frombuffer(web.arena_mgr.latest_jpeg, np.uint8), cv2.IMREAD_COLOR)
             self.assertEqual(image.shape, (675, 1200, 3))
-            self.assertEqual(client.get('/').status_code, 200)
+            self.assertEqual(client.get('/arena').status_code, 200)
             self.assertEqual(client.post('/action', json={'dx': 50, 'dy': 30, 'split': False, 'sprint': False}).status_code, 200)
             self.assertEqual(client.post('/reset').json(), {'status':'resetting'})
         self.assertFalse(web.arena_mgr.is_running)
