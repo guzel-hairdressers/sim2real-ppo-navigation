@@ -1,12 +1,18 @@
-# Domain-Randomized Perceptive Parkour Quadruped (MuJoCo Sim-to-Sim) & Multi-Agent Tactical Arena
+# Sim2Real PPO Navigation: Perceptive Parkour Quadruped & Tactical Arena
 
-**End-to-End Dual-Stream Perceptive Parkour PPO & 1D-CNN Trajectory Diffusion across 4 Hard Void & Vertical 3D MuJoCo Courses (`50 Hz` Asymmetric Actor-Critic over `200 Hz` physics), paired with a Competitive Multi-Agent Continuous Control Arena (PPO vs. Action Diffusion).**
+**Dual-stream Perceptive PPO and 1D-CNN Trajectory Diffusion across four simulated 3D MuJoCo obstacle courses (`50 Hz` Asymmetric Actor-Critic over `200 Hz` physics), paired with a `30 Hz` 2D multi-agent continuous arena (PPO vs. Action Diffusion).**
+
+![Architecture and PMTG Control Loop](docs/media/method_diagram.png)
+
+**[Watch 3D MuJoCo Parkour Rollouts (`quadruped_parkour.mp4`)](docs/media/quadruped_parkour.mp4)**
 
 > **Simulation Scope (No Physical Hardware Deployment):** Both Part 1 (MuJoCo quadruped parkour) and Part 2 (2D tactical arena) are evaluated exclusively in simulation (nominal vs. out-of-distribution sim-to-sim physical perturbations); no physical Unitree Go2 hardware transfer has been performed.
 
 ---
 
 ## Part 1: End-to-End Perceptive Parkour RL (`assets/course_void_parkour.xml`, `course_staggered_tower.xml`, `quadruped_go2.xml`, `course_hurdle_tunnel.xml`)
+
+![Four MuJoCo Parkour Courses](docs/media/quadruped_courses.png)
 
 A **12-DoF 3D Rigid-Body Quadruped (`Unitree Go2`-proportioned MJCF geometry, full-limb collision, slick chassis belly `mu=0.12` and slick limb shins `mu=0.06` to prevent riser snagging, high-grip feet `mu=1.35`, synthetic `±65 N·m` peak actuators vs. `~23.7–45 N·m` stock Go2 hardware limits, `joint_alpha=0.42` residual EMA smoothing)** trained across **4 selectable void, sheer-drop, & robot-height obstacle courses** with **zero hardcoded crouch, climb, void, drop, or wall-avoidance rules** (conditioned on runtime track waypoint guidance in `obs[9:12]`):
 
@@ -37,6 +43,8 @@ Evaluated with zero obstacle-specific heuristics across **`20` deterministic see
 | **Speed / Smoothness (`vx` / `da` / `dda` / `tau` RMS)** | **`1.58 m/s`** / `0.38` / `0.33` / `6.76` | `1.55 m/s` / **`0.35`** / **`0.25`** / **`6.72`** | `0.98 m/s` / `0.47` / `0.38` / `7.41` | `0.39 m/s` / `—` |
 
 ### Held-Out Nominal vs. Compound OOD Stress & Fair Baselines (`seeds 2000..2019`, `outputs/quadruped_ood_eval.json`)
+
+![Full-lap and Held-out OOD Benchmarks](docs/media/quadruped_benchmarks.png)
 Evaluated on **disjoint held-out seeds `2000..2019`** (`80` laps per regime across all 4 courses; disjoint from mid-run validation seeds `100..119` and scenario checks) adding two fair baselines — **causal EMA-Smoothed PPO (`alpha=0.55`)** and **Waypoint-Steered PD+CPG (`obs[9:12]`)** — under both **Nominal** (`mu=1.05, payload=0kg, pushes=False`) and **Compound OOD Stress** (`mu=0.45, payload=+2.0kg, 35–65 N random pushes`):
 
 | Controller | Nominal Finish (`95% CI`) | Nominal Min Course | Nominal `vx` / `da` / `dda` | OOD Stress Finish (`95% CI`) | OOD Progress / `hurdle_tunnel` |
