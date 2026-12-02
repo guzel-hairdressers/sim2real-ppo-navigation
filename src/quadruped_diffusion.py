@@ -230,11 +230,16 @@ class QuadrupedDiffusionController:
         return self
 
     @torch.no_grad()
-    def sample_chunk_ddim(self, obs_hist_np: np.ndarray, seed: Optional[int] = None) -> np.ndarray:
+    def sample_chunk_ddim(
+        self,
+        obs_hist_np: np.ndarray,
+        seed: Optional[int] = None,
+        init_noise_scale: float = 1.0,
+    ) -> np.ndarray:
         """Run fast 4-step deterministic DDIM to denoise an `(action_horizon, 17)` trajectory chunk."""
         obs_t = torch.from_numpy(np.asarray(obs_hist_np, dtype=np.float32)).unsqueeze(0)
         K = self.schedule.num_timesteps
-        t_seq = np.linspace(K - 1, 0, self.num_ddim_steps, dtype=int).tolist()
+        t_seq = torch.linspace(K - 1, 0, self.num_ddim_steps).round().long().tolist()
 
         if seed is None:
             x_t = torch.zeros((1, self.net.action_horizon, self.net.action_dim), dtype=torch.float32)
@@ -244,7 +249,7 @@ class QuadrupedDiffusionController:
                 (1, self.net.action_horizon, self.net.action_dim),
                 generator=gen,
                 dtype=torch.float32,
-            ) * 0.75
+            ) * float(init_noise_scale)
 
         for idx, t_cur in enumerate(t_seq):
             t_next = t_seq[idx + 1] if (idx + 1) < len(t_seq) else -1

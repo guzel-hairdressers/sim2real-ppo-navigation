@@ -1,12 +1,14 @@
-# Sim-to-Real Perceptive Parkour Quadruped (MuJoCo) & Multi-Agent Tactical Arena
+# Domain-Randomized Perceptive Parkour Quadruped (MuJoCo Sim-to-Sim) & Multi-Agent Tactical Arena
 
-**End-to-End Dual-Stream Perceptive Parkour PPO across 4 Hard Void & Vertical 3D MuJoCo Courses (`50 Hz` Asymmetric Actor-Critic over `200 Hz` physics), paired with a Competitive Multi-Agent Continuous Control Arena (PPO vs. Action Diffusion).**
+**End-to-End Dual-Stream Perceptive Parkour PPO & 1D-CNN Trajectory Diffusion across 4 Hard Void & Vertical 3D MuJoCo Courses (`50 Hz` Asymmetric Actor-Critic over `200 Hz` physics), paired with a Competitive Multi-Agent Continuous Control Arena (PPO vs. Action Diffusion).**
+
+> **Simulation Scope (No Physical Hardware Deployment):** Both Part 1 (MuJoCo quadruped parkour) and Part 2 (2D tactical arena) are evaluated exclusively in simulation (nominal vs. out-of-distribution sim-to-sim physical perturbations); no physical Unitree Go2 hardware transfer has been performed.
 
 ---
 
 ## Part 1: End-to-End Perceptive Parkour RL (`assets/course_void_parkour.xml`, `course_staggered_tower.xml`, `quadruped_go2.xml`, `course_hurdle_tunnel.xml`)
 
-A **12-DoF 3D Rigid-Body Quadruped (`Unitree Go2`-proportioned MJCF, full-limb collision, slick chassis belly `mu=0.12` and slick limb shins `mu=0.06` to prevent riser snagging, high-grip feet `mu=1.35`, `±65 N·m` peak actuators, `joint_alpha=0.42` residual EMA smoothing)** trained end-to-end across **4 selectable void, sheer-drop, & robot-height obstacle courses** with **zero hardcoded crouch, climb, void, drop, or wall-avoidance rules** at deployment:
+A **12-DoF 3D Rigid-Body Quadruped (`Unitree Go2`-proportioned MJCF geometry, full-limb collision, slick chassis belly `mu=0.12` and slick limb shins `mu=0.06` to prevent riser snagging, high-grip feet `mu=1.35`, synthetic `±65 N·m` peak actuators vs. `~23.7–45 N·m` stock Go2 hardware limits, `joint_alpha=0.42` residual EMA smoothing)** trained across **4 selectable void, sheer-drop, & robot-height obstacle courses** with **zero hardcoded crouch, climb, void, drop, or wall-avoidance rules** (conditioned on runtime track waypoint guidance in `obs[9:12]`):
 
 1. **`void_parkour` ([`assets/course_void_parkour.xml`](assets/course_void_parkour.xml))**: No ground plane over a `-1.60 m` lethal red abyss (falling below `z = -0.35 m` triggers immediate **void death**); three `0.20–0.22 m` open void chasms $\rightarrow$ **staggered 4-step high climb (`13.5 -> 27 -> [0.20m void] -> 27 -> 40.5 -> 54 cm`)** $\rightarrow$ **sheer `0.54 m` drop straight onto flat deck (`drop_deck_vp`, zero down-steps)** $\rightarrow$ return **`34.0 cm` tight-tread vertical wall** (`> 31 cm` Go2 height) & `2.4 m` low-ceiling crouch tunnel (`0.275 m` table clearance).
 2. **`staggered_tower` ([`assets/course_staggered_tower.xml`](assets/course_staggered_tower.xml))**: **`1.00 m` 7-step Staggered Vertical Abyss Tower (`13.5 -> 27 -> 40.5 -> [0.20m mid-tower void] -> 40.5 -> 54 -> 67.5 -> 84 -> 100 cm` = `3.2×` Go2 hip height)** over the `-1.60 m` abyss $\rightarrow$ **sheer `1.00 m` cliff drop straight onto flat ground (`drop_landing_deck`, zero down-steps)** $\rightarrow$ offset `0.20–0.22 m` abyss stepping stones $\rightarrow$ staggered `13.5 -> 27 -> 40.5 cm` pyramid with a **sheer `0.405 m` return drop** & return voids.
@@ -19,13 +21,13 @@ A **12-DoF 3D Rigid-Body Quadruped (`Unitree Go2`-proportioned MJCF, full-limb c
   * **Proprioceptive Stream (`55-dim` $\rightarrow$ `128` ELU)**: Welford-normalized gravity, linear/angular velocity, painted-track tangent + cross-track error (`3`), gait phase clock $(\sin\phi, \cos\phi)$, joint offsets & velocities (`24`), previous action (`17`).
   * **Exteroceptive Raycast & Void-Grid Stream (`36-dim` $\rightarrow$ `112` ELU)**: Real `mujoco.mj_ray` `3×7` body-span + lookahead terrain/void height-map (`dx = -0.28..+1.05 m, dy = -0.28..+0.28 m`; solid ground reports `dz` clipped to `[-1.25, +1.25] m` so `1.00 m` sheer drops resolve cleanly, while bottomless abyss voids report **`-2.0`**), 6 overhead ceiling clearance probes (with wall/overhang disambiguation), and 9 horizontal wall LiDAR rays (`[-80°, +80°]`).
   * **Learned `17-dim` PMTG Outputs**: 12 joint residuals (with `joint_alpha=0.42` EMA smoothing) paired with a vertical-plant `C1` swing trajectory plus **5 emergent locomotion commands** (body height `0.180–0.318 m`, front step lift `0.045–0.215 m`, yaw steer $\pm 1.60\text{ rad/s}$, forward speed `0.25–1.55 m/s`, and independent **rear step lift `0.055–0.240 m` on `act[16]`**).
-* **Privileged Critic (`100-dim`, `224`-wide MLP) + State-Adaptive CAPS + Curriculum + DR**: Trained across **`12,812,288` steps** with retractable void bridges, State-Adaptive CAPS temporal smoothness (`0.02×` relaxed during sheer-drop/roll transients to preserve landing reflexes), and domain randomization (`outputs/quadruped_ppo_best.pt`), alongside an equal-budget **`Blind PPO ablation`** (`6,684,672` steps, `blind_mode=True`, zeroed exteroceptive slice).
+* **Privileged Critic (`100-dim`, `224`-wide MLP) + State-Adaptive CAPS + Curriculum + DR**: Trained across **`12,812,288` environment steps** (`quadruped_ppo_best.pt`) with retractable void bridges, State-Adaptive CAPS temporal smoothness (`0.02×` relaxed during sheer-drop/roll transients), and domain randomization, alongside a **`Blind PPO` proprioceptive ablation (`6,684,672` steps**, `blind_mode=True`, zeroed exteroceptive slice, symmetric `91-dim` critic — note both step count and critic asymmetry differ from Perceptive PPO).
 * **1D-CNN Receding-Horizon Diffusion Policy ([`src/quadruped_diffusion.py`](src/quadruped_diffusion.py), [`scripts/train_quadruped_diffusion.py`](scripts/train_quadruped_diffusion.py), `outputs/quadruped_diffusion_best.pt`)**: Distilled from Perceptive PPO via **`63,748` Stage-1 BC windows** (`90` epochs) + **`5,799` Stage-3 DAgger windows** (`45` epochs) using `QuadrupedDiffusionNet` (`T_o=2, T_a=8, hidden_dim=192`, `CosineDiffusionSchedule(32)`), **`4`-step deterministic DDIM** (`exec_horizon=2` + exponential temporal ensemble), running at **`2.18 ms/chunk` on CPU** with the lowest action rate (`0.35`) and action jerk (`0.25`) of all controllers.
 
 ### Full-Lap 20-Seed Benchmark (`80` Autonomous Laps Across All 4 Courses, `outputs/quadruped_parkour_eval.json`)
-Evaluated with **zero hardcoded heuristics** across **`20` deterministic seeds × `4` full courses** (`<= 1,600` steps per lap, `0.275 m` table clearance, sheer no-stairs drops):
+Evaluated with zero obstacle-specific heuristics across **`20` deterministic seeds × `4` full courses** (`<= 2,600` steps per lap, `0.275 m` table clearance, sheer no-stairs drops; checkpoints in `outputs/` predate subsequent GAE-truncation / RMS-freeze / `floor_geom_id` fixes now applied and regression-tested in [`scripts/train_quadruped_ppo.py`](scripts/train_quadruped_ppo.py) and [`envs/mujoco_quadruped_env.py`](envs/mujoco_quadruped_env.py)):
 
-| Course | Perceptive PPO (`12.81M` steps) | 1D-CNN Diffusion (`4`-step DDIM) | Equal-Budget Blind PPO | Open-Loop CPG Prior |
+| Course | Perceptive PPO (`12.81M` steps) | 1D-CNN Diffusion (`4`-step DDIM) | Blind PPO (`6.68M` steps) | Open-Loop CPG Prior |
 | --- | ---: | ---: | ---: | ---: |
 | **1. `void_parkour` (Void Chasms & `0.54 m` Sheer Drop)** | **80.0%** (`16/20`, `24.45 m`, `1.52 m/s`) | `70.0%` (`14/20`, `24.77 m`, `1.53 m/s`) | `5.0%` (`1/20`, `7.98 m`) | `0.0%` (`1.67 m`) |
 | **2. `staggered_tower` (`1.00 m` Tower & `1.00 m` Sheer Drop)** | **70.0%** (`14/20`, `25.36 m`, `1.58 m/s`) | `35.0%` (`7/20`, `16.51 m`, `1.49 m/s`) | `0.0%` (`0/20`, `8.15 m`) | `0.0%` (`1.08 m`) |
@@ -33,6 +35,19 @@ Evaluated with **zero hardcoded heuristics** across **`20` deterministic seeds �
 | **4. `hurdle_tunnel` (`34 cm` Vertical Wall & `0.275 m` Tunnels)** | **100.0%** (`20/20`, `29.07 m`, `1.63 m/s`) | `90.0%` (`18/20`, `27.58 m`, `1.58 m/s`) | `15.0%` (`3/20`, `28.27 m`, `15` roof) | `0.0%` (`1.38 m`) |
 | **Overall 80-Lap Finish Rate (Avg / Min)** | **85.0% avg (`68/80`), `70.0%` min** | `70.0%` avg (`56/80`), `35.0%` min | `23.8%` avg (`19/80`), `0.0%` min | `0.0%` (`0/80`) |
 | **Speed / Smoothness (`vx` / `da` / `dda` / `tau` RMS)** | **`1.58 m/s`** / `0.38` / `0.33` / `6.76` | `1.55 m/s` / **`0.35`** / **`0.25`** / **`6.72`** | `0.98 m/s` / `0.47` / `0.38` / `7.41` | `0.39 m/s` / `—` |
+
+### Held-Out Nominal vs. Compound OOD Stress & Fair Baselines (`seeds 2000..2019`, `outputs/quadruped_ood_eval.json`)
+Evaluated on **disjoint held-out seeds `2000..2019`** (`80` laps per regime across all 4 courses; disjoint from mid-run validation seeds `100..119` and scenario checks) adding two fair baselines — **causal EMA-Smoothed PPO (`alpha=0.55`)** and **Waypoint-Steered PD+CPG (`obs[9:12]`)** — under both **Nominal** (`mu=1.05, payload=0kg, pushes=False`) and **Compound OOD Stress** (`mu=0.45, payload=+2.0kg, 35–65 N random pushes`):
+
+| Controller | Nominal Finish (`95% CI`) | Nominal Min Course | Nominal `vx` / `da` / `dda` | OOD Stress Finish (`95% CI`) | OOD Progress / `hurdle_tunnel` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Perceptive PPO** | **81.2%** (`[72.5%, 90.0%]`) | **50.0%** (`10/20`) | **`1.581`** / `0.379` / `0.327` | **32.5%** (`[22.5%, 42.5%]`) | **16.15 m** (`20/20`) |
+| **1D-CNN Diffusion (`DDIM-4`)** | `68.8%` (`[57.5%, 77.5%]`) | `35.0%` (`7/20`) | `1.490` / `0.354` / `0.248` | `25.0%` (`[16.3%, 35.0%]`) | `14.61 m` (`19/20`) |
+| **EMA-Smoothed PPO (`alpha=0.55`)** | `57.5%` (`[46.3%, 68.8%]`) | `35.0%` (`7/20`) | `1.422` / **`0.305`** / **`0.187`** | `25.0%` (`[16.3%, 33.8%]`) | `14.00 m` (`19/20`) |
+| **Blind PPO (`6.68M`, zeroed rays)** | `18.8%` (`[11.3%, 27.5%]`) | `0.0%` | `0.954` / `0.466` / `0.371` | `10.0%` (`[3.8%, 17.5%]`) | `13.58 m` (`3/20`) |
+| **Waypoint-Steered PD+CPG** | `0.0%` (`[0.0%, 0.0%]`) | `0.0%` | `0.263` / `0.000` / `0.000` | `0.0%` (`[0.0%, 0.0%]`) | `1.34 m` (`0/20`) |
+
+*Key findings:* (1) Naive causal EMA smoothing cuts action rate (`0.305` vs. `0.379`) at the cost of dulling leap/drop reflexes (`57.5%` vs. `81.2%` nominal finish), whereas **1D-CNN Diffusion preserves `+11.3 pp` higher nominal completion (`68.8%`)** at lower jerk (`0.248` vs. `0.327`). (2) Under compound OOD perturbations (`mu=0.45`, `+2.0 kg`, lateral kicks), all policies degrade substantially (`81.2% -> 32.5%` for Perceptive PPO) due to foot slip on void edges/staggered risers, with `hurdle_tunnel` remaining robust (`20/20`), highlighting genuine headroom from retraining with the repaired `set_physics_params` terrain friction and truncation-bootstrapped PPO pipeline.
 
 ### Scenario Ablation (`140` Runs = `20` Seeds × `7` Hard Obstacles)
 
@@ -68,7 +83,11 @@ Evaluated with **zero hardcoded heuristics** across **`20` deterministic seeds �
 | **3.2m Long Crouch Tunnel (0.275m)** | **Perceptive PPO** | **1.00** | **0.00** | **0.00** | **1.00** | **4.25 m** | 1.46 m/s | 0.39 / 0.35 | **0.0** |
 
 * **Aggregate Ablation Summary**: Over `140` scenario trials, **Perceptive Parkour PPO** achieves **136/140 (97.1%) clears** (`0.00` void deaths, `0.0` roof hits, `peak_z_m = 1.263 m` on the `1.00 m` tower, `0.90` on `sheer_drop_1m`) and **1D-CNN Diffusion** achieves **132/140 (94.3%) clears** (**`1.00` (`20/20`) on `sheer_drop_1m`** with the lowest action rate & jerk on every obstacle at `2.18 ms/chunk`), outperforming **Blind PPO** (**91/140 = 65.0%** scenario clears, **`0/20`** on both the `1.00 m` tower and `sheer_drop_1m`, `23.8%` full-lap completion) and **Open-Loop CPG** (**1/140 = 0.7%**).
-* **Interactive 3D Browser Demo**: Launch and open **[http://127.0.0.1:8080/](http://127.0.0.1:8080/)** to switch live between all **4 courses**, toggle **Perceptive PPO vs. 1D-CNN Diffusion vs. Blind PPO vs. Open-Loop CPG** at runtime, jump to any obstacle zone (including `Sheer Drop`), inject friction/payload shifts or `65–80 N` kicks, and watch live speed (`m/s`), smoothness (`Δa` / `Δ²a`), and the void-aware terrain grid & LiDAR HUD radar.
+* **Interactive 3D Browser Demo:**
+```bash
+PYTHONPATH=. python scripts/play_agar_web.py --host 127.0.0.1 --port 8000
+```
+Open **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** (or **`/quadruped`**) to switch live between all **4 courses**, toggle **Perceptive PPO vs. 1D-CNN Diffusion vs. Blind PPO vs. Open-Loop CPG** at runtime, jump to any obstacle zone (including `Sheer Drop`), inject friction/payload shifts or `65–80 N` kicks, and watch live speed (`m/s`), smoothness (`Δa` / `Δ²a`), and the void-aware terrain grid & LiDAR HUD radar.
 
 ---
 
@@ -137,7 +156,7 @@ Measured across the same 8 paired development focus cases ([`docs/balanced_ppo.m
 | **Pure Neural PPO `v9` (120k steps)** | **None** (no steering override) | 49.32 | 2 | — |
 | **Pure Neural PPO `v10` (241k steps)** | **None** (no steering override) | 42.33 | 4 | — |
 
-**Key takeaway:** The neural policies learn effective open-space foraging and value estimation, while reliable wall/predator avoidance in `v3` still depends significantly on the analytical `safety_filter`. Closing that pure-neural survival gap (via longer credit assignment horizons) remains open research ([`docs/balanced_ppo.md`](docs/balanced_ppo.md)).
+**Key takeaway:** The neural policies learn effective open-space foraging and value estimation, while reliable wall/predator avoidance in `v3` still depends significantly on the analytical `safety_filter` (introducing off-policy bias when training shielded `v3` rollouts vs. later unshielded `v9`–`v11` continuations). Closing that pure-neural survival gap remains open research ([`docs/balanced_ppo.md`](docs/balanced_ppo.md)).
 
 ---
 
@@ -170,8 +189,11 @@ PYTHONPATH=. python -m unittest discover -s tests -v
 
 | Path | Contents |
 | :--- | :--- |
-| `envs/agar_env.py`, `envs/arena_config.py` | 70-D partially observable 2D multi-agent arena and reward/physics configuration |
-| `src/arena_policies.py`, `src/arena_tactics.py` | Versioned policy loaders (`ArenaPPO`, `ArenaDiffusion`) and `safety_filter` / `teacher_action` |
-| `src/agar_diffusion_policy.py`, `src/train_champion_ppo.py` | DDIM action diffusion model + return critic and `HybridActorCritic` PPO |
-| `src/benchmark_showcase.py`, `scripts/play_agar_web.py` | Reproducible 12-match benchmark harness and interactive FastAPI/MJPEG game server |
+| `envs/mujoco_quadruped_env.py`, `assets/*.xml` | Part 1: 50 Hz / 200 Hz 3D MuJoCo quadruped parkour simulator, void-aware 36-ray perception, & 4 obstacle courses |
+| `src/quadruped_actor_critic.py`, `src/quadruped_diffusion.py` | Part 1: Dual-Stream Perceptive PPO Actor-Critic, ONNX exporter, & 1D-CNN FiLM DDIM Diffusion policy |
+| `scripts/train_quadruped_ppo.py`, `scripts/train_quadruped_diffusion.py`, `scripts/eval_quadruped_ood.py` | Part 1: End-to-end PPO training (truncation GAE + frozen Welford RMS), DAgger diffusion distillation, & held-out OOD benchmark |
+| `envs/agar_env.py`, `envs/arena_config.py` | Part 2: 70-D partially observable 2D multi-agent arena and reward/physics configuration |
+| `src/arena_policies.py`, `src/arena_tactics.py` | Part 2: Versioned policy loaders (`ArenaPPO`, `ArenaDiffusion`) and `safety_filter` / `teacher_action` |
+| `src/agar_diffusion_policy.py`, `src/train_champion_ppo.py` | Part 2: DDIM action diffusion model + return critic and `HybridActorCritic` PPO |
+| `src/benchmark_showcase.py`, `src/quadruped_web.py`, `scripts/play_agar_web.py` | Reproducible 12-match benchmark harness and interactive FastAPI/MJPEG dual-mode server (`/quadruped` & `/arena`) |
 | `docs/benchmarks.md`, `docs/balanced_ppo.md` | Raw benchmark definitions, confidence intervals, and pure-neural ablation studies |

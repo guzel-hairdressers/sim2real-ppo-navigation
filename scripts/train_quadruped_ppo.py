@@ -6,7 +6,7 @@ import json
 import os
 import sys
 import time
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -39,6 +39,7 @@ def evaluate_full_laps(
     n_episodes: int = 5,
     max_steps: int = 2600,
     quiet: bool = False,
+    seed_offset: int = 100,
 ):
     """Evaluate complete end-to-end laps starting at (0.10, 0.00) on ALL 4 courses at full 1.0x scale."""
     was_training = agent.training if agent is not None else False
@@ -69,10 +70,11 @@ def evaluate_full_laps(
         lap_taus: List[float] = []
 
         for ep in range(n_episodes):
+            ep_seed = int(seed_offset) + ep
             if agent is not None and hasattr(agent, "reset"):
-                agent.reset(seed=200 + ep)
+                agent.reset(seed=ep_seed)
             obs, _ = env.reset(
-                seed=200 + ep,
+                seed=ep_seed,
                 options={"nominal": True, "spawn_xy": (0.10, 0.00), "spawn_yaw": 0.0, "wp_idx": 0},
             )
             if agent is None:
@@ -274,6 +276,30 @@ def _quick_parkour_eval_score(agent: AsymmetricQuadrupedActorCritic, blind_mode:
     return float(total_score)
 
 
+def compute_gae_with_truncation(
+    rew_buf: torch.Tensor,
+    val_buf: torch.Tensor,
+    term_buf: torch.Tensor,
+    done_buf: torch.Tensor,
+    next_val: torch.Tensor,
+    final_val_buf: torch.Tensor,
+    gamma: float = 0.99,
+    gae_lambda: float = 0.95,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Compute GAE advantages & returns, bootstrapping truncated episodes from final pre-reset states."""
+    rollout_steps = rew_buf.shape[0]
+    adv_buf = torch.zeros_like(rew_buf)
+    last_gae = torch.zeros_like(next_val)
+    for t in reversed(range(rollout_steps)):
+        next_v_cont = next_val if t == rollout_steps - 1 else val_buf[t + 1]
+        is_done = done_buf[t] > 0.5
+        bootstrap_v = torch.where(is_done, final_val_buf[t] * (1.0 - term_buf[t]), next_v_cont)
+        delta = rew_buf[t] + gamma * bootstrap_v - val_buf[t]
+        last_gae = delta + gamma * gae_lambda * (1.0 - done_buf[t]) * last_gae
+        adv_buf[t] = last_gae
+    return adv_buf, adv_buf + val_buf
+
+
 def train_ppo(
     total_steps: int = 2_000_000,
     n_envs: int = 16,
@@ -352,9 +378,12 @@ def train_ppo(
     obs_buf = torch.zeros((rollout_steps, n_envs, obs_dim), dtype=torch.float32)
     next_obs_buf = torch.zeros((rollout_steps, n_envs, obs_dim), dtype=torch.float32)
     priv_buf = torch.zeros((rollout_steps, n_envs, priv_dim), dtype=torch.float32)
+    final_obs_buf = torch.zeros((rollout_steps, n_envs, obs_dim), dtype=torch.float32)
+    final_priv_buf = torch.zeros((rollout_steps, n_envs, priv_dim), dtype=torch.float32)
     act_buf = torch.zeros((rollout_steps, n_envs, action_dim), dtype=torch.float32)
     logp_buf = torch.zeros((rollout_steps, n_envs), dtype=torch.float32)
     rew_buf = torch.zeros((rollout_steps, n_envs), dtype=torch.float32)
+    term_buf = torch.zeros((rollout_steps, n_envs), dtype=torch.float32)
     done_buf = torch.zeros((rollout_steps, n_envs), dtype=torch.float32)
     val_buf = torch.zeros((rollout_steps, n_envs), dtype=torch.float32)
 
@@ -387,7 +416,6 @@ def train_ppo(
             reset_best_at_full = True
 
         for t in range(rollout_steps):
-            agent.update_obs_rms(obs, priv)
             obs_t = torch.from_numpy(obs).float()
             priv_t = torch.from_numpy(priv).float()
             obs_buf[t] = obs_t
@@ -403,7 +431,10 @@ def train_ppo(
             act_np = np.clip(action.numpy(), -1.0, 1.0)
             next_obs = np.zeros_like(obs)
             next_priv = np.zeros_like(priv)
+            final_obs_step = np.zeros_like(obs)
+            final_priv_step = np.zeros_like(priv)
             rewards = np.zeros(n_envs, dtype=np.float32)
+            terms = np.zeros(n_envs, dtype=np.float32)
             dones = np.zeros(n_envs, dtype=np.float32)
 
             for i, env in enumerate(envs):
@@ -412,7 +443,10 @@ def train_ppo(
                 ep_lengths[i] += 1
                 done = term or trunc
                 rewards[i] = rew
-                dones[i] = 1.0 if term else 0.0
+                terms[i] = 1.0 if term else 0.0
+                dones[i] = 1.0 if done else 0.0
+                final_obs_step[i] = no
+                final_priv_step[i] = info["privileged_obs"]
                 if done:
                     s_idx = int(getattr(env, "last_spawn_idx", 0)) % len(fail_emas[i])
                     fail_emas[i][s_idx] = 0.85 * fail_emas[i][s_idx] + 0.15 * (1.0 if term else 0.0)
@@ -450,21 +484,31 @@ def train_ppo(
                     next_priv[i] = info["privileged_obs"]
 
             rew_buf[t] = torch.from_numpy(rewards)
+            term_buf[t] = torch.from_numpy(terms)
             done_buf[t] = torch.from_numpy(dones)
-            next_obs_buf[t] = torch.from_numpy(next_obs).float()
+            next_obs_buf[t] = torch.from_numpy(final_obs_step).float()
+            final_obs_buf[t] = torch.from_numpy(final_obs_step).float()
+            final_priv_buf[t] = torch.from_numpy(final_priv_step).float()
             obs, priv = next_obs, next_priv
 
         with torch.no_grad():
             next_val = agent.get_value(torch.from_numpy(priv).float(), torch.from_numpy(obs).float())
-            adv_buf = torch.zeros_like(rew_buf)
-            last_gae = 0.0
-            for t in reversed(range(rollout_steps)):
-                next_nonterm = 1.0 - done_buf[t]
-                next_v = next_val if t == rollout_steps - 1 else val_buf[t + 1]
-                delta = rew_buf[t] + gamma * next_v * next_nonterm - val_buf[t]
-                last_gae = delta + gamma * gae_lambda * next_nonterm * last_gae
-                adv_buf[t] = last_gae
-            ret_buf = adv_buf + val_buf
+            final_val_buf = torch.zeros_like(rew_buf)
+            done_mask = done_buf > 0.5
+            if bool(done_mask.any()):
+                final_val_buf[done_mask] = agent.get_value(
+                    final_priv_buf[done_mask], final_obs_buf[done_mask]
+                )
+            adv_buf, ret_buf = compute_gae_with_truncation(
+                rew_buf=rew_buf,
+                val_buf=val_buf,
+                term_buf=term_buf,
+                done_buf=done_buf,
+                next_val=next_val,
+                final_val_buf=final_val_buf,
+                gamma=gamma,
+                gae_lambda=gae_lambda,
+            )
 
         b_obs = obs_buf.reshape(-1, obs_dim)
         b_next_obs = next_obs_buf.reshape(-1, obs_dim)
@@ -472,11 +516,13 @@ def train_ppo(
         b_priv = priv_buf.reshape(-1, priv_dim)
         b_act = act_buf.reshape(-1, action_dim)
         b_logp = logp_buf.reshape(-1)
+        b_val = val_buf.reshape(-1)
         b_adv = adv_buf.reshape(-1)
         b_ret = ret_buf.reshape(-1)
 
         inds = np.arange(batch_size)
         mb_size = 512
+        last_kl = 0.0
         for _ in range(5):
             np.random.shuffle(inds)
             for start in range(0, batch_size, mb_size):
@@ -491,18 +537,27 @@ def train_ppo(
                 )
                 w_caps = torch.where(in_drop_or_roll, 0.02, 1.0) * b_not_done[mb]
                 caps_loss = ((((mean_nxt - mean_cur) ** 2).sum(dim=-1)) * w_caps).mean()
-                ratio = (new_logp - b_logp[mb]).exp()
+                logratio = new_logp - b_logp[mb]
+                ratio = logratio.exp()
+                with torch.no_grad():
+                    last_kl = float(((ratio - 1.0) - logratio).mean().item())
                 mb_adv = (b_adv[mb] - b_adv[mb].mean()) / (b_adv[mb].std() + 1e-8)
                 pg1 = -mb_adv * ratio
                 pg2 = -mb_adv * torch.clamp(ratio, 1.0 - clip_coef, 1.0 + clip_coef)
                 pg_loss = torch.max(pg1, pg2).mean()
-                v_loss = 0.5 * ((new_val - b_ret[mb]) ** 2).mean()
+                v_loss_unclipped = (new_val - b_ret[mb]) ** 2
+                v_clipped = b_val[mb] + torch.clamp(new_val - b_val[mb], -clip_coef, clip_coef)
+                v_loss_clipped = (v_clipped - b_ret[mb]) ** 2
+                v_loss = 0.5 * torch.max(v_loss_unclipped, v_loss_clipped).mean()
                 loss = pg_loss + vf_coef * v_loss - ent_coef * ent.mean() + 0.10 * caps_loss
 
                 optimizer.zero_grad()
                 loss.backward()
                 nn.utils.clip_grad_norm_(agent.parameters(), 0.5)
                 optimizer.step()
+
+        # Freeze obs_rms during rollout+PPO updates so epoch-0 likelihood ratio strictly equals 1.0, then refresh once
+        agent.update_obs_rms(b_obs.numpy(), b_priv.numpy())
 
         if update % 16 == 0 or update == num_updates:
             recent_r = float(np.mean(completed_returns[-32:])) if completed_returns else 0.0
@@ -552,7 +607,7 @@ def train_ppo(
                     eval_str += " [SAVED BEST]"
             print(
                 f"[{label}] step={update*batch_size:7d}/{total_steps} | "
-                f"scale={np.mean(env_scales):.2f} | ep_ret={recent_r:6.1f} | ep_len={recent_l:5.1f} | {sps} steps/s{eval_str}",
+                f"scale={np.mean(env_scales):.2f} | ep_ret={recent_r:6.1f} | ep_len={recent_l:5.1f} | kl={last_kl:.4f} | {sps} steps/s{eval_str}",
                 flush=True,
             )
             if stop_early:
@@ -584,6 +639,7 @@ def evaluate_policy(
     agent: Optional[AsymmetricQuadrupedActorCritic] = None,
     blind_mode: bool = False,
     n_episodes: int = 20,
+    seed_offset: int = 2000,
 ) -> Dict[str, Dict[str, object]]:
     """Evaluate a controller across 6 hard Void & Vertical Parkour scenarios (20 seeds each at full 1.0x scale)."""
     scenarios = {
@@ -633,10 +689,11 @@ def evaluate_policy(
         survivals, void_deaths, stalls, clears, progs, peak_zs, roof_hits_list, wall_hits_list, returns, lengths, vxs, rates, jerks, taus = [], [], [], [], [], [], [], [], [], [], [], [], [], []
 
         for ep in range(n_episodes):
+            ep_seed = int(seed_offset) + ep
             if agent is not None and hasattr(agent, "reset"):
-                agent.reset(seed=1000 + ep)
+                agent.reset(seed=ep_seed)
             obs, _ = env.reset(
-                seed=1000 + ep,
+                seed=ep_seed,
                 options={
                     "nominal": True,
                     "friction": cfg["friction"],
@@ -813,7 +870,6 @@ def main():
 
     best_pt = os.path.join(PROJECT_ROOT, "outputs", "quadruped_ppo_best.pt")
     blind_pt = os.path.join(PROJECT_ROOT, "outputs", "quadruped_ppo_blind.pt")
-    no_dr_pt = os.path.join(PROJECT_ROOT, "outputs", "quadruped_ppo_no_dr.pt")
     onnx_path = os.path.join(PROJECT_ROOT, "outputs", "quadruped_policy.onnx")
     eval_json = os.path.join(PROJECT_ROOT, "outputs", "quadruped_parkour_eval.json")
     compat_eval_json = os.path.join(PROJECT_ROOT, "outputs", "quadruped_push_recovery_eval.json")
@@ -835,7 +891,7 @@ def main():
             course_weights=c_weights,
         )
         if not args.perceptive_only:
-            print("\n=== 2. Training Equal-Budget Blind Proprioceptive PPO Ablation (Zeroed Rays + DR) ===", flush=True)
+            print("\n=== 2. Training Blind Proprioceptive PPO Ablation (Zeroed Rays + DR) ===", flush=True)
             blind_agent = train_ppo(
                 total_steps=ablation_steps,
                 blind_mode=True,
@@ -846,7 +902,6 @@ def main():
                 save_path=blind_pt,
                 resume_path=blind_pt if args.resume else None,
             )
-            torch.save(torch.load(blind_pt, map_location="cpu", weights_only=False), no_dr_pt)
         else:
             blind_agent = _load_ckpt(blind_pt, False) if os.path.exists(blind_pt) and torch.load(blind_pt, map_location="cpu", weights_only=False).get("obs_dim") == 91 else None
 
@@ -859,19 +914,20 @@ def main():
     tot_p = int(torch.load(best_pt, map_location="cpu", weights_only=False).get("train_steps", args.steps)) if os.path.exists(best_pt) else args.steps
     tot_b = int(torch.load(blind_pt, map_location="cpu", weights_only=False).get("train_steps", ablation_steps)) if os.path.exists(blind_pt) else 0
 
-    print(f"\n=== 3. Full-Lap {args.episodes}-Seed Evaluation Across All 4 Courses ===", flush=True)
-    laps_p, p_min, p_avg = evaluate_full_laps(perceptive_agent, blind_mode=False, n_episodes=args.episodes)
-    laps_b, b_min, b_avg = (evaluate_full_laps(blind_agent, blind_mode=True, n_episodes=args.episodes) if blind_agent is not None else ({}, 0.0, 0.0))
-    laps_cpg, _, _ = evaluate_full_laps(None, blind_mode=True, n_episodes=args.episodes)
+    print(f"\n=== 3. Held-Out Full-Lap {args.episodes}-Seed Evaluation Across All 4 Courses (seeds 2000..{2000 + args.episodes - 1}) ===", flush=True)
+    laps_p, p_min, p_avg = evaluate_full_laps(perceptive_agent, blind_mode=False, n_episodes=args.episodes, seed_offset=2000)
+    laps_b, b_min, b_avg = (evaluate_full_laps(blind_agent, blind_mode=True, n_episodes=args.episodes, seed_offset=2000) if blind_agent is not None else ({}, 0.0, 0.0))
+    laps_cpg, _, _ = evaluate_full_laps(None, blind_mode=True, n_episodes=args.episodes, seed_offset=2000)
     print(f"SUMMARY FULL LAPS -> Perceptive: min={p_min*100:.1f}% avg={p_avg*100:.1f}% | Blind: min={b_min*100:.1f}% avg={b_avg*100:.1f}%", flush=True)
 
     if args.perceptive_only and not args.eval_laps:
         return
 
-    print(f"\n=== 4. Fair {args.episodes}-Seed Evaluation Across 6 Hard Parkour Scenarios ===", flush=True)
+    print(f"\n=== 4. Held-Out {args.episodes}-Seed Evaluation Across 7 Hard Parkour Scenarios ===", flush=True)
     report = {
         "metadata": {
             "n_episodes_per_scenario": args.episodes,
+            "held_out_seed_offset": 2000,
             "perceptive_train_steps": tot_p,
             "blind_train_steps": tot_b,
             "obs_dim": 91,
@@ -883,9 +939,9 @@ def main():
             "blind_proprioceptive_ppo": laps_b,
             "perceptive_parkour_ppo": laps_p,
         },
-        "open_loop_cpg_prior": evaluate_policy("Open-Loop CPG", None, blind_mode=True, n_episodes=args.episodes),
-        "blind_proprioceptive_ppo": evaluate_policy("Blind PPO (No Rays)", blind_agent, blind_mode=True, n_episodes=args.episodes) if blind_agent is not None else {},
-        "perceptive_parkour_ppo": evaluate_policy("Perceptive Parkour PPO", perceptive_agent, blind_mode=False, n_episodes=args.episodes),
+        "open_loop_cpg_prior": evaluate_policy("Open-Loop CPG", None, blind_mode=True, n_episodes=args.episodes, seed_offset=2000),
+        "blind_proprioceptive_ppo": evaluate_policy("Blind PPO (No Rays)", blind_agent, blind_mode=True, n_episodes=args.episodes, seed_offset=2000) if blind_agent is not None else {},
+        "perceptive_parkour_ppo": evaluate_policy("Perceptive Parkour PPO", perceptive_agent, blind_mode=False, n_episodes=args.episodes, seed_offset=2000),
     }
     for out_p in (eval_json, compat_eval_json):
         with open(out_p, "w") as f:

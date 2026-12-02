@@ -73,7 +73,7 @@ class AsymmetricQuadrupedActorCritic(nn.Module):
 
         self.register_buffer("obs_mean", torch.zeros(obs_dim, dtype=torch.float32))
         self.register_buffer("obs_var", torch.ones(obs_dim, dtype=torch.float32))
-        self.register_buffer("obs_count", torch.tensor(1e-4, dtype=torch.float32))
+        self.register_buffer("obs_count", torch.tensor(1e-4, dtype=torch.float64))
         self.register_buffer("priv_mean", torch.zeros(critic_in_dim, dtype=torch.float32))
         self.register_buffer("priv_var", torch.ones(critic_in_dim, dtype=torch.float32))
 

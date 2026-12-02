@@ -1,0 +1,190 @@
+<mujoco model="quadruped_cliff_tower">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+
+  <option timestep="0.005" iterations="50" tolerance="1e-6" solver="Newton" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="960" offheight="720"/>
+    <rgba haze="0.12 0.16 0.22 1"/>
+    <quality shadowsize="2048"/>
+    <map force="0.08" zfar="50"/>
+  </visual>
+
+  <default>
+    <joint damping="0.15" armature="0.015" frictionloss="0.05"/>
+    <geom condim="3" friction="0.9 0.02 0.01" solimp="0.95 0.99 0.001" solref="0.005 1"/>
+    <motor ctrllimited="true" ctrlrange="-50 50"/>
+    <default class="hip">
+      <joint axis="1 0 0" range="-0.75 0.75"/>
+    </default>
+    <default class="thigh">
+      <joint axis="0 1 0" range="-1.1 2.3"/>
+    </default>
+    <default class="knee">
+      <joint axis="0 1 0" range="-2.65 -0.45"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.10 0.14 0.20" rgb2="0.03 0.05 0.09" width="512" height="512"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.16 0.19 0.24" rgb2="0.22 0.26 0.32" width="512" height="512" mark="edge" markrgb="0.35 0.45 0.60"/>
+    <material name="floor_mat" texture="grid" texrepeat="25 25" texuniform="true" reflectance="0.0"/>
+    <material name="chassis_dark" rgba="0.14 0.16 0.20 1" specular="0.4" shininess="0.6"/>
+    <material name="chassis_accent" rgba="0.96 0.45 0.10 1" specular="0.5" shininess="0.7"/>
+    <material name="limb_silver" rgba="0.72 0.76 0.82 1" specular="0.5" shininess="0.6"/>
+    <material name="foot_rubber" rgba="0.08 0.09 0.11 1" specular="0.1" shininess="0.2"/>
+  </asset>
+
+  <worldbody>
+    <light name="sun" pos="2 -3 5" dir="-0.3 0.4 -1" directional="true" diffuse="0.9 0.92 0.95" specular="0.3 0.3 0.3"/>
+    <light name="fill" pos="-3 3 3" dir="0.4 -0.4 -0.8" directional="true" diffuse="0.35 0.40 0.50" castshadow="false"/>
+
+    <geom name="floor" type="plane" size="40 40 0.1" material="floor_mat" group="0" contype="1" conaffinity="2"/>
+
+    <!-- VISIBLE PAINTED FLOOR PATH TRACK -->
+    <geom name="path_out_1" type="box" pos="5.90 0.0 0.0005" size="5.90 0.14 0.0005" rgba="0.16 0.62 0.88 0.65" group="0" contype="0" conaffinity="0"/>
+    <geom name="path_turn_e" type="box" pos="11.80 -1.40 0.0005" euler="0 0 -1.57" size="1.40 0.14 0.0005" rgba="0.16 0.62 0.88 0.65" group="0" contype="0" conaffinity="0"/>
+    <geom name="path_ret_1" type="box" pos="5.70 -2.80 0.0005" size="6.10 0.14 0.0005" rgba="0.88 0.56 0.18 0.65" group="0" contype="0" conaffinity="0"/>
+    <geom name="path_turn_w1" type="box" pos="-0.70 -2.10 0.0005" euler="0 0 2.09" size="0.82 0.14 0.0005" rgba="0.88 0.56 0.18 0.65" group="0" contype="0" conaffinity="0"/>
+    <geom name="path_turn_w2" type="box" pos="-0.65 -0.70 0.0005" euler="0 0 0.90" size="0.84 0.14 0.0005" rgba="0.88 0.56 0.18 0.65" group="0" contype="0" conaffinity="0"/>
+
+    <!-- TOWER 1 (x=1.20->3.80): Giant 2-Step Staircase (16cm -> 32cm) -> 32cm Sheer Cliff Drop -->
+    <geom name="stair_1" type="box" pos="1.65 0.0 0.080" size="0.45 1.15 0.080" rgba="0.52 0.56 0.64 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="stair_cliff_top" type="box" pos="2.95 0.0 0.160" size="0.85 1.15 0.160" rgba="0.22 0.54 0.72 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="cliff_lip_1" type="box" pos="3.76 0.0 0.3205" size="0.04 1.15 0.0005" rgba="0.96 0.65 0.12 1" group="0" contype="0" conaffinity="0"/>
+
+    <!-- TOWER 2 (x=5.40->9.80): Giant 3-Step Peak Tower (16->32->48cm = 1.55x robot height!) -> 38cm Cliff Drop onto 10cm Slab -->
+    <geom name="terrace_1" type="box" pos="5.85 0.0 0.080" size="0.45 1.15 0.080" rgba="0.54 0.58 0.65 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="terrace_2" type="box" pos="6.75 0.0 0.160" size="0.45 1.15 0.160" rgba="0.44 0.48 0.55 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="terrace_cliff_top" type="box" pos="8.05 0.0 0.240" size="0.85 1.15 0.240" rgba="0.20 0.62 0.58 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="cliff_lip_2" type="box" pos="8.86 0.0 0.4805" size="0.04 1.15 0.0005" rgba="0.96 0.65 0.12 1" group="0" contype="0" conaffinity="0"/>
+    <geom name="terrace_landing_slab" type="box" pos="9.35 0.0 0.050" size="0.45 1.15 0.050" rgba="0.46 0.52 0.60 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+
+    <geom name="ice_patch" type="box" pos="10.80 0.0 0.003" size="1.00 0.90 0.003" rgba="0.58 0.84 0.96 0.92" priority="1" friction="0.22 0.01 0.005" group="0" contype="1" conaffinity="2"/>
+    <geom name="east_guard" type="box" pos="13.00 -1.40 0.28" size="0.10 2.40 0.28" rgba="0.32 0.42 0.56 1" group="2" contype="1" conaffinity="2"/>
+
+    <!-- RETURN LANE (y=-2.80m): Two 17.0cm Solid Vault Boxes + 5 Asymmetric Rubble Beams -->
+    <geom name="ret_hurdle_1" type="box" pos="8.50 -2.80 0.085" size="0.38 1.15 0.085" rgba="0.88 0.36 0.18 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+    <geom name="ret_hurdle_2" type="box" pos="6.00 -2.80 0.085" size="0.38 1.15 0.085" rgba="0.82 0.30 0.16 1" group="0" contype="1" conaffinity="2" friction="1.10 0.01 0.005"/>
+
+    <geom name="rubble_1" type="box" pos="4.20 -3.02 0.012" euler="0.05 0 0" size="0.18 0.34 0.012" rgba="0.62 0.54 0.42 1" group="0" contype="1" conaffinity="2"/>
+    <geom name="rubble_2" type="box" pos="3.60 -2.58 0.015" euler="-0.05 0 0" size="0.18 0.34 0.015" rgba="0.54 0.48 0.38 1" group="0" contype="1" conaffinity="2"/>
+    <geom name="rubble_3" type="box" pos="3.00 -3.00 0.016" euler="0.04 0 0" size="0.20 0.34 0.016" rgba="0.62 0.54 0.42 1" group="0" contype="1" conaffinity="2"/>
+    <geom name="rubble_4" type="box" pos="2.40 -2.58 0.014" euler="-0.05 0 0" size="0.18 0.34 0.014" rgba="0.54 0.48 0.38 1" group="0" contype="1" conaffinity="2"/>
+    <geom name="rubble_5" type="box" pos="1.80 -3.00 0.013" euler="0.05 0 0" size="0.18 0.34 0.013" rgba="0.62 0.54 0.42 1" group="0" contype="1" conaffinity="2"/>
+
+    <body name="trunk" pos="0 0 0.329">
+      <freejoint name="root"/>
+      <camera name="track" mode="trackcom" pos="-1.35 -1.15 0.62" xyaxes="0.65 -0.76 0.0 0.32 0.28 0.90" fovy="45"/>
+      <camera name="side" mode="trackcom" pos="0.0 -1.65 0.36" xyaxes="1 0 0 0 0.22 0.97" fovy="45"/>
+      <inertial pos="0 0 0" mass="6.8" diaginertia="0.032 0.095 0.105"/>
+      <geom name="trunk_core" type="box" size="0.19 0.078 0.050" material="chassis_dark" group="1" contype="2" conaffinity="1"/>
+      <geom name="trunk_lidar" type="cylinder" pos="0.165 0 0.056" size="0.032 0.016" material="chassis_accent" mass="0.12" group="1" contype="2" conaffinity="1"/>
+      <geom name="trunk_trim_l" type="box" pos="0 0.079 0.015" size="0.16 0.004 0.012" material="chassis_accent" mass="0.05" group="1" contype="0" conaffinity="0"/>
+      <geom name="trunk_trim_r" type="box" pos="0 -0.079 0.015" size="0.16 0.004 0.012" material="chassis_accent" mass="0.05" group="1" contype="0" conaffinity="0"/>
+      <geom name="trunk_payload" type="box" pos="0 0 0.062" size="0.09 0.055 0.015" rgba="0.22 0.55 0.85 0.85" mass="0.01" group="1" contype="2" conaffinity="1"/>
+      <site name="imu" pos="0 0 0" size="0.012"/>
+
+      <body name="FL_hip" pos="0.185 0.055 0">
+        <inertial pos="0 0.04 0" mass="0.35" diaginertia="0.0005 0.0006 0.0005"/>
+        <joint name="FL_hip_joint" class="hip"/>
+        <geom name="FL_hip_geom" type="cylinder" fromto="0 0 0 0 0.085 0" size="0.032" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+        <body name="FL_thigh" pos="0 0.085 0">
+          <inertial pos="0 0 -0.10" mass="0.65" diaginertia="0.0030 0.0030 0.0007"/>
+          <joint name="FL_thigh_joint" class="thigh"/>
+          <geom name="FL_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.024" material="chassis_dark" group="1" contype="2" conaffinity="1"/>
+          <body name="FL_calf" pos="0 0 -0.21">
+            <inertial pos="0 0 -0.10" mass="0.42" diaginertia="0.0022 0.0022 0.0004"/>
+            <joint name="FL_calf_joint" class="knee"/>
+            <geom name="FL_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.016" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+            <geom name="FL_foot" type="sphere" pos="0 0 -0.21" size="0.022" material="foot_rubber" group="1" contype="2" conaffinity="1"/>
+            <site name="FL_foot_site" pos="0 0 -0.21" size="0.025"/>
+          </body>
+        </body>
+      </body>
+
+      <body name="FR_hip" pos="0.185 -0.055 0">
+        <inertial pos="0 -0.04 0" mass="0.35" diaginertia="0.0005 0.0006 0.0005"/>
+        <joint name="FR_hip_joint" class="hip"/>
+        <geom name="FR_hip_geom" type="cylinder" fromto="0 0 0 0 -0.085 0" size="0.032" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+        <body name="FR_thigh" pos="0 -0.085 0">
+          <inertial pos="0 0 -0.10" mass="0.65" diaginertia="0.0030 0.0030 0.0007"/>
+          <joint name="FR_thigh_joint" class="thigh"/>
+          <geom name="FR_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.024" material="chassis_dark" group="1" contype="2" conaffinity="1"/>
+          <body name="FR_calf" pos="0 0 -0.21">
+            <inertial pos="0 0 -0.10" mass="0.42" diaginertia="0.0022 0.0022 0.0004"/>
+            <joint name="FR_calf_joint" class="knee"/>
+            <geom name="FR_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.016" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+            <geom name="FR_foot" type="sphere" pos="0 0 -0.21" size="0.022" material="foot_rubber" group="1" contype="2" conaffinity="1"/>
+            <site name="FR_foot_site" pos="0 0 -0.21" size="0.025"/>
+          </body>
+        </body>
+      </body>
+
+      <body name="RL_hip" pos="-0.185 0.055 0">
+        <inertial pos="0 0.04 0" mass="0.35" diaginertia="0.0005 0.0006 0.0005"/>
+        <joint name="RL_hip_joint" class="hip"/>
+        <geom name="RL_hip_geom" type="cylinder" fromto="0 0 0 0 0.085 0" size="0.032" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+        <body name="RL_thigh" pos="0 0.085 0">
+          <inertial pos="0 0 -0.10" mass="0.65" diaginertia="0.0030 0.0030 0.0007"/>
+          <joint name="RL_thigh_joint" class="thigh"/>
+          <geom name="RL_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.024" material="chassis_dark" group="1" contype="2" conaffinity="1"/>
+          <body name="RL_calf" pos="0 0 -0.21">
+            <inertial pos="0 0 -0.10" mass="0.42" diaginertia="0.0022 0.0022 0.0004"/>
+            <joint name="RL_calf_joint" class="knee"/>
+            <geom name="RL_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.016" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+            <geom name="RL_foot" type="sphere" pos="0 0 -0.21" size="0.022" material="foot_rubber" group="1" contype="2" conaffinity="1"/>
+            <site name="RL_foot_site" pos="0 0 -0.21" size="0.025"/>
+          </body>
+        </body>
+      </body>
+
+      <body name="RR_hip" pos="-0.185 -0.055 0">
+        <inertial pos="0 -0.04 0" mass="0.35" diaginertia="0.0005 0.0006 0.0005"/>
+        <joint name="RR_hip_joint" class="hip"/>
+        <geom name="RR_hip_geom" type="cylinder" fromto="0 0 0 0 -0.085 0" size="0.032" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+        <body name="RR_thigh" pos="0 -0.085 0">
+          <inertial pos="0 0 -0.10" mass="0.65" diaginertia="0.0030 0.0030 0.0007"/>
+          <joint name="RR_thigh_joint" class="thigh"/>
+          <geom name="RR_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.024" material="chassis_dark" group="1" contype="2" conaffinity="1"/>
+          <body name="RR_calf" pos="0 0 -0.21">
+            <inertial pos="0 0 -0.10" mass="0.42" diaginertia="0.0022 0.0022 0.0004"/>
+            <joint name="RR_calf_joint" class="knee"/>
+            <geom name="RR_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.21" size="0.016" material="limb_silver" group="1" contype="2" conaffinity="1"/>
+            <geom name="RR_foot" type="sphere" pos="0 0 -0.21" size="0.022" material="foot_rubber" group="1" contype="2" conaffinity="1"/>
+            <site name="RR_foot_site" pos="0 0 -0.21" size="0.025"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="FL_hip" joint="FL_hip_joint" gear="1"/>
+    <motor name="FL_thigh" joint="FL_thigh_joint" gear="1"/>
+    <motor name="FL_calf" joint="FL_calf_joint" gear="1"/>
+    <motor name="FR_hip" joint="FR_hip_joint" gear="1"/>
+    <motor name="FR_thigh" joint="FR_thigh_joint" gear="1"/>
+    <motor name="FR_calf" joint="FR_calf_joint" gear="1"/>
+    <motor name="RL_hip" joint="RL_hip_joint" gear="1"/>
+    <motor name="RL_thigh" joint="RL_thigh_joint" gear="1"/>
+    <motor name="RL_calf" joint="RL_calf_joint" gear="1"/>
+    <motor name="RR_hip" joint="RR_hip_joint" gear="1"/>
+    <motor name="RR_thigh" joint="RR_thigh_joint" gear="1"/>
+    <motor name="RR_calf" joint="RR_calf_joint" gear="1"/>
+  </actuator>
+
+  <sensor>
+    <framequat name="trunk_quat" objtype="site" objname="imu"/>
+    <gyro name="trunk_gyro" site="imu"/>
+    <velocimeter name="trunk_linvel" site="imu"/>
+    <touch name="FL_touch" site="FL_foot_site"/>
+    <touch name="FR_touch" site="FR_foot_site"/>
+    <touch name="RL_touch" site="RL_foot_site"/>
+    <touch name="RR_touch" site="RR_foot_site"/>
+  </sensor>
+
+  <keyframe>
+    <key name="stand" qpos="0 0 0.329 1 0 0 0  0 0.75 -1.50  0 0.75 -1.50  0 0.75 -1.50  0 0.75 -1.50"/>
+  </keyframe>
+</mujoco>

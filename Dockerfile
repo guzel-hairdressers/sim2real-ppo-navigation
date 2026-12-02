@@ -23,6 +23,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /app/requirements.txt
 
+COPY assets/ /app/assets/
 COPY envs/ /app/envs/
 COPY src/ /app/src/
 COPY scripts/ /app/scripts/
@@ -30,4 +31,6 @@ COPY tests/ /app/tests/
 
 RUN chmod +x /app/scripts/*.sh 2>/dev/null || true
 
-CMD ["bash", "scripts/run_training.sh"]
+EXPOSE 8000
+
+CMD ["python", "scripts/play_agar_web.py", "--host", "0.0.0.0", "--port", "8000"]

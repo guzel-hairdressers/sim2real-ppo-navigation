@@ -1,11 +1,13 @@
 version: "3.8"
 
 services:
-  sim2real-trainer:
+  sim2real-web:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: sim2real_ppo
+    ports:
+      - "8000:8000"
     volumes:
       - ./outputs:/app/outputs
-    command: ["bash", "scripts/run_training.sh"]
+    command: ["python", "scripts/play_agar_web.py", "--host", "0.0.0.0", "--port", "8000"]

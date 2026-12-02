@@ -81,6 +81,25 @@ class TestNavigationEnvironment(unittest.TestCase):
         obs, reward, term, trunc, _ = wrapped_env.step(action)
         self.assertEqual(obs.shape, (12,))
 
+    def test_zero_action_delay_applies_immediately(self):
+        env_raw = ContinuousNavigationEnv(arena_size=10.0, num_obstacles=2)
+        env_wrapped = DomainRandomizationWrapper(
+            ContinuousNavigationEnv(arena_size=10.0, num_obstacles=2),
+            randomize_friction=False,
+            randomize_mass=False,
+            randomize_sensor_noise=False,
+            max_action_delay=0,
+        )
+        obs_raw, _ = env_raw.reset(seed=17)
+        obs_w, info_w = env_wrapped.reset(seed=17)
+        self.assertEqual(info_w["domain_params"]["action_delay_steps"], 0)
+        self.assertEqual(len(env_wrapped.action_queue), 0)
+        self.assertTrue(np.allclose(obs_raw, obs_w))
+        act = np.array([0.8, -0.4], dtype=np.float32)
+        o_raw_1, _, _, _, _ = env_raw.step(act)
+        o_w_1, _, _, _, _ = env_wrapped.step(act)
+        self.assertTrue(np.allclose(o_raw_1, o_w_1, atol=1e-5))
+
 
 if __name__ == "__main__":
     unittest.main()

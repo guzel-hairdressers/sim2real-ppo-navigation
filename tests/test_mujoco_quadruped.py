@@ -28,7 +28,7 @@ class MuJoCoQuadrupedTests(unittest.TestCase):
             self.assertEqual(obs.shape, (91,))
             self.assertEqual(info["privileged_obs"].shape, (100,))
             self.assertEqual(env.action_dim, 17)
-            self.assertTrue(0.25 <= info["friction"] <= 1.30)
+            self.assertTrue(0.35 <= info["friction"] <= 1.40)
 
             o2, r2, _, _, _ = env.step(np.zeros(17, dtype=np.float32))
             self.assertEqual(o2.shape, (91,))
@@ -301,6 +301,68 @@ class MuJoCoQuadrupedTests(unittest.TestCase):
             self.assertTrue(client.get("/api/quadruped/status").json()["auto_nav"])
             self.assertEqual(client.post("/api/quadruped/kick", json={"force_x": 0.0, "force_y": 65.0, "duration_steps": 6}).status_code, 200)
             self.assertEqual(client.post("/api/quadruped/reset").status_code, 200)
+
+    def test_terrain_contact_friction_updates_and_preserves_ice(self):
+        for course in ("void_parkour", "staggered_tower"):
+            env = MuJoCoQuadrupedEnv(course=course, domain_randomization=False, random_pushes=False)
+            self.assertGreater(len(env._terrain_geom_ids), 0)
+            env.set_physics_params(friction=0.45)
+            for tid in env._terrain_geom_ids:
+                self.assertAlmostEqual(float(env.model.geom_friction[tid, 0]), 0.45, places=4)
+            for fid in env.foot_geom_ids:
+                self.assertAlmostEqual(float(env.model.geom_friction[fid, 0]), 0.45, places=4)
+            env.close()
+
+        env_fg = MuJoCoQuadrupedEnv(course="full_gauntlet", domain_randomization=False, random_pushes=False)
+        ice_gids = [
+            gid
+            for gid in range(env_fg.model.ngeom)
+            if "ice" in (mujoco.mj_id2name(env_fg.model, mujoco.mjtObj.mjOBJ_GEOM, gid) or "")
+        ]
+        self.assertGreater(len(ice_gids), 0)
+        init_ice = {gid: float(env_fg.model.geom_friction[gid, 0]) for gid in ice_gids}
+        env_fg.set_physics_params(friction=0.75)
+        for gid in ice_gids:
+            self.assertAlmostEqual(float(env_fg.model.geom_friction[gid, 0]), init_ice[gid], places=4)
+        env_fg.close()
+
+    def test_gae_truncation_bootstrapping_and_rms_freeze(self):
+        from scripts.train_quadruped_ppo import compute_gae_with_truncation
+
+        rew = torch.tensor([[1.0], [2.0]], dtype=torch.float32)
+        val = torch.tensor([[0.5], [999.0]], dtype=torch.float32)
+        term = torch.tensor([[0.0], [1.0]], dtype=torch.float32)
+        done = torch.tensor([[1.0], [1.0]], dtype=torch.float32)
+        next_val = torch.tensor([50.0], dtype=torch.float32)
+        final_val = torch.tensor([[10.0], [10.0]], dtype=torch.float32)
+
+        adv, ret = compute_gae_with_truncation(
+            rew, val, term, done, next_val, final_val, gamma=0.99, gae_lambda=0.95
+        )
+        # Step 0 truncated: must bootstrap final_val[0]=10.0 without leaking val[1]=999.0 or adv[1]
+        expected_adv0 = 1.0 + 0.99 * 10.0 - 0.5
+        # Step 1 terminated: must bootstrap 0.0
+        expected_adv1 = 2.0 + 0.0 - 999.0
+        self.assertAlmostEqual(float(adv[0, 0]), expected_adv0, places=5)
+        self.assertAlmostEqual(float(adv[1, 0]), expected_adv1, places=5)
+        self.assertAlmostEqual(float(ret[0, 0]), expected_adv0 + 0.5, places=5)
+
+        agent = AsymmetricQuadrupedActorCritic(obs_dim=91, priv_dim=100, action_dim=17)
+        self.assertEqual(agent.obs_count.dtype, torch.float64)
+        obs_b = torch.randn((8, 91), dtype=torch.float32)
+        priv_b = torch.randn((8, 100), dtype=torch.float32)
+        with torch.no_grad():
+            act, logp_old, _, _ = agent.get_action_and_value(obs_b, priv_b)
+        _, logp_new, _, _ = agent.get_action_and_value(obs_b, priv_b, act)
+        ratio = (logp_new - logp_old).exp()
+        self.assertLess(float((ratio - 1.0).abs().max().item()), 1e-6)
+
+        best_pt = os.path.join(os.path.dirname(__file__), "..", "outputs", "quadruped_ppo_best.pt")
+        if os.path.exists(best_pt):
+            ckpt = torch.load(best_pt, map_location="cpu", weights_only=False)
+            agent.load_state_dict(ckpt["state_dict"])
+            self.assertEqual(agent.obs_count.dtype, torch.float64)
+            self.assertTrue(torch.all(torch.isfinite(agent.obs_mean)))
 
 
 if __name__ == "__main__":

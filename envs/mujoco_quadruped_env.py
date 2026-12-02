@@ -90,7 +90,7 @@ COURSE_WAYPOINTS: Dict[str, List[Tuple[float, float]]] = {
         (7.60, -2.80),   # 11: Zone 4 - Tunnel midpoint
         (5.70, -2.80),   # 12: Zone 4 - Tunnel exit
         (3.70, -2.80),   # 13: Zone 5 - Asymmetric rubble
-        (1.20, -2.80),   # 14: Zone 5 - mu=0.22 ice patch
+        (1.20, -2.80),   # 14: Zone 5 - mu=0.38 ice patch
         (-0.35, -2.80),  # 15: Ice exit
         (-1.05, -1.40),  # 16: West turnaround
         (-0.15, 0.00),   # 17: Align to start line
@@ -355,6 +355,14 @@ class MuJoCoQuadrupedEnv(gym.Env):
             for gid in range(self.model.ngeom)
             if "roof" in (mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_GEOM, gid) or "")
         }
+        robot_gids = self._leg_nonfoot_ids | self._trunk_geom_ids | {gid for gid in self.foot_geom_ids if gid >= 0}
+        self._terrain_geom_ids = [
+            gid
+            for gid in range(self.model.ngeom)
+            if gid not in robot_gids
+            and (int(self.model.geom_contype[gid]) & 1) != 0
+            and "ice" not in (mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_GEOM, gid) or "")
+        ]
 
         # Cache climbable geoms and retractable void bridges for dynamic terrain-height curriculum
         climb_prefixes = (
@@ -534,9 +542,13 @@ class MuJoCoQuadrupedEnv(gym.Env):
         if friction is not None:
             mu = float(np.clip(friction, 0.2, 2.0))
             self.current_friction = mu
-            self.model.geom_friction[self.floor_geom_id, 0] = mu
+            if self.floor_geom_id >= 0:
+                self.model.geom_friction[self.floor_geom_id, 0] = mu
+            for tid in self._terrain_geom_ids:
+                self.model.geom_friction[tid, 0] = mu
             for fid in self.foot_geom_ids:
-                self.model.geom_friction[fid, 0] = mu
+                if fid >= 0:
+                    self.model.geom_friction[fid, 0] = mu
         if payload_mass is not None:
             dm = float(np.clip(payload_mass, -1.5, 4.0))
             self.current_payload = dm
@@ -1152,6 +1164,9 @@ class MuJoCoQuadrupedEnv(gym.Env):
                     wall_hit = True
             elif g1 in self._roof_geom_ids or g2 in self._roof_geom_ids:
                 limb_snag = True
+
+        # Refresh exteroceptive elevation & overhead buffers on current post-step state before reward shaping
+        self.scan_perception()
 
         # Pure physics parkour reward (dense gradient + high-water-mark progress + anti-squat)
         prev_wp = int(self._wp_idx)

@@ -198,10 +198,10 @@ class ContinuousPPOAgent:
                 surr2 = np.clip(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv
                 actor_obj = min(surr1, surr2)
 
-                # Backprop actor through all 3 layers
+                # Backprop clipped PPO actor surrogate through all 3 layers
                 d_lp_d_mu = (a - mu) / var
                 d_mu_d_z = 1.0 - mu ** 2
-                grad_a3 = -d_lp_d_mu * d_mu_d_z * (adv if ratio == surr1 else 0.0)
+                grad_a3 = -d_lp_d_mu * d_mu_d_z * (adv * ratio if surr1 <= surr2 else 0.0)
 
                 # Layer 3
                 self.net.w_a3 -= self.lr * 0.05 * np.outer(h2_a, grad_a3)

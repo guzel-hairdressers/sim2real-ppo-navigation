@@ -1,0 +1,886 @@
+{
+  "metadata": {
+    "n_episodes_per_course": 20,
+    "seed_offset": 2000,
+    "courses": [
+      "void_parkour",
+      "staggered_tower",
+      "full_gauntlet",
+      "hurdle_tunnel"
+    ],
+    "regimes": {
+      "nominal": {
+        "friction": 1.05,
+        "payload": 0.0,
+        "random_pushes": false
+      },
+      "ood_stress": {
+        "friction": 0.45,
+        "payload": 2.0,
+        "random_pushes": true
+      }
+    },
+    "ema_alpha": 0.55,
+    "note": "Held-out seeds disjoint from mid-run selection (100..119) and scenario checks (11,22,33). Existing checkpoints predate the GAE-truncation, RMS-freeze, and floor_geom_id physics fixes."
+  },
+  "regimes": {
+    "nominal": {
+      "perceptive_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.5,
+        "mean_finish_rate": 0.8125,
+        "finish_ci95": [
+          0.725,
+          0.9
+        ],
+        "mean_progress_m": 26.77,
+        "mean_vx_mps": 1.581,
+        "mean_action_rate": 0.379,
+        "mean_action_jerk": 0.327,
+        "mean_torque_rms": 6.67,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.85,
+            "finish_ci95": [
+              0.7,
+              1.0
+            ],
+            "mean_progress_m": 27.52,
+            "mean_vx_mps": 1.55,
+            "mean_action_rate": 0.404,
+            "mean_action_jerk": 0.371,
+            "mean_torque_rms": 6.74,
+            "reasons": {
+              "FINISH": 17,
+              "fall": 3
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.5,
+            "finish_ci95": [
+              0.3,
+              0.7
+            ],
+            "mean_progress_m": 21.71,
+            "mean_vx_mps": 1.587,
+            "mean_action_rate": 0.389,
+            "mean_action_jerk": 0.339,
+            "mean_torque_rms": 6.78,
+            "reasons": {
+              "fall": 10,
+              "FINISH": 10
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 1.0,
+            "finish_ci95": [
+              1.0,
+              1.0
+            ],
+            "mean_progress_m": 29.06,
+            "mean_vx_mps": 1.576,
+            "mean_action_rate": 0.358,
+            "mean_action_jerk": 0.289,
+            "mean_torque_rms": 6.59,
+            "reasons": {
+              "FINISH": 20
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.9,
+            "finish_ci95": [
+              0.75,
+              1.0
+            ],
+            "mean_progress_m": 28.8,
+            "mean_vx_mps": 1.611,
+            "mean_action_rate": 0.367,
+            "mean_action_jerk": 0.307,
+            "mean_torque_rms": 6.58,
+            "reasons": {
+              "FINISH": 18,
+              "fall": 1,
+              "roof": 1
+            }
+          }
+        }
+      },
+      "ema_smoothed_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.35,
+        "mean_finish_rate": 0.575,
+        "finish_ci95": [
+          0.4625,
+          0.6875
+        ],
+        "mean_progress_m": 22.44,
+        "mean_vx_mps": 1.422,
+        "mean_action_rate": 0.305,
+        "mean_action_jerk": 0.187,
+        "mean_torque_rms": 6.69,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.35,
+            "finish_ci95": [
+              0.15,
+              0.55
+            ],
+            "mean_progress_m": 19.53,
+            "mean_vx_mps": 1.383,
+            "mean_action_rate": 0.327,
+            "mean_action_jerk": 0.211,
+            "mean_torque_rms": 6.76,
+            "reasons": {
+              "fall": 9,
+              "FINISH": 7,
+              "void": 1,
+              "stall": 3
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.45,
+            "finish_ci95": [
+              0.25,
+              0.7
+            ],
+            "mean_progress_m": 19.64,
+            "mean_vx_mps": 1.344,
+            "mean_action_rate": 0.309,
+            "mean_action_jerk": 0.191,
+            "mean_torque_rms": 6.85,
+            "reasons": {
+              "FINISH": 9,
+              "fall": 8,
+              "stall": 3
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.7,
+            "finish_ci95": [
+              0.5,
+              0.9
+            ],
+            "mean_progress_m": 22.48,
+            "mean_vx_mps": 1.457,
+            "mean_action_rate": 0.292,
+            "mean_action_jerk": 0.17,
+            "mean_torque_rms": 6.6,
+            "reasons": {
+              "FINISH": 14,
+              "fall": 6
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.8,
+            "finish_ci95": [
+              0.6,
+              0.95
+            ],
+            "mean_progress_m": 28.1,
+            "mean_vx_mps": 1.502,
+            "mean_action_rate": 0.294,
+            "mean_action_jerk": 0.176,
+            "mean_torque_rms": 6.54,
+            "reasons": {
+              "FINISH": 16,
+              "fall": 3,
+              "stall": 1
+            }
+          }
+        }
+      },
+      "diffusion_1d_cnn": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.35,
+        "mean_finish_rate": 0.6875,
+        "finish_ci95": [
+          0.575,
+          0.7753
+        ],
+        "mean_progress_m": 24.13,
+        "mean_vx_mps": 1.49,
+        "mean_action_rate": 0.354,
+        "mean_action_jerk": 0.248,
+        "mean_torque_rms": 6.66,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.7,
+            "finish_ci95": [
+              0.5,
+              0.9
+            ],
+            "mean_progress_m": 23.24,
+            "mean_vx_mps": 1.46,
+            "mean_action_rate": 0.374,
+            "mean_action_jerk": 0.272,
+            "mean_torque_rms": 6.71,
+            "reasons": {
+              "fall": 4,
+              "FINISH": 14,
+              "stall": 2
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.35,
+            "finish_ci95": [
+              0.15,
+              0.55
+            ],
+            "mean_progress_m": 20.26,
+            "mean_vx_mps": 1.447,
+            "mean_action_rate": 0.363,
+            "mean_action_jerk": 0.265,
+            "mean_torque_rms": 6.81,
+            "reasons": {
+              "FINISH": 7,
+              "fall": 11,
+              "stall": 2
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.9,
+            "finish_ci95": [
+              0.75,
+              1.0
+            ],
+            "mean_progress_m": 26.69,
+            "mean_vx_mps": 1.504,
+            "mean_action_rate": 0.336,
+            "mean_action_jerk": 0.228,
+            "mean_torque_rms": 6.56,
+            "reasons": {
+              "FINISH": 18,
+              "fall": 2
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.8,
+            "finish_ci95": [
+              0.6,
+              0.95
+            ],
+            "mean_progress_m": 26.33,
+            "mean_vx_mps": 1.551,
+            "mean_action_rate": 0.341,
+            "mean_action_jerk": 0.228,
+            "mean_torque_rms": 6.56,
+            "reasons": {
+              "FINISH": 16,
+              "fall": 3,
+              "roof": 1
+            }
+          }
+        }
+      },
+      "blind_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.1875,
+        "finish_ci95": [
+          0.1125,
+          0.275
+        ],
+        "mean_progress_m": 16.5,
+        "mean_vx_mps": 0.954,
+        "mean_action_rate": 0.466,
+        "mean_action_jerk": 0.371,
+        "mean_torque_rms": 7.29,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 7.64,
+            "mean_vx_mps": 0.855,
+            "mean_action_rate": 0.463,
+            "mean_action_jerk": 0.367,
+            "mean_torque_rms": 7.07,
+            "reasons": {
+              "fall": 13,
+              "stall": 7
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.05,
+            "finish_ci95": [
+              0.0,
+              0.15
+            ],
+            "mean_progress_m": 9.52,
+            "mean_vx_mps": 0.916,
+            "mean_action_rate": 0.46,
+            "mean_action_jerk": 0.352,
+            "mean_torque_rms": 7.04,
+            "reasons": {
+              "fall": 18,
+              "FINISH": 1,
+              "stall": 1
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.5,
+            "finish_ci95": [
+              0.3,
+              0.7
+            ],
+            "mean_progress_m": 21.68,
+            "mean_vx_mps": 1.016,
+            "mean_action_rate": 0.472,
+            "mean_action_jerk": 0.377,
+            "mean_torque_rms": 7.32,
+            "reasons": {
+              "FINISH": 10,
+              "fall": 6,
+              "roof": 4
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.2,
+            "finish_ci95": [
+              0.05,
+              0.4
+            ],
+            "mean_progress_m": 27.16,
+            "mean_vx_mps": 1.03,
+            "mean_action_rate": 0.47,
+            "mean_action_jerk": 0.386,
+            "mean_torque_rms": 7.73,
+            "reasons": {
+              "roof": 14,
+              "FINISH": 4,
+              "fall": 2
+            }
+          }
+        }
+      },
+      "waypoint_steered_cpg": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_progress_m": 1.36,
+        "mean_vx_mps": 0.263,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 5.89,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.92,
+            "mean_vx_mps": 0.41,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 5.54,
+            "reasons": {
+              "fall": 6,
+              "stall": 14
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.09,
+            "mean_vx_mps": 0.19,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.04,
+            "reasons": {
+              "fall": 14,
+              "stall": 6
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 0.98,
+            "mean_vx_mps": 0.202,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.05,
+            "reasons": {
+              "fall": 8,
+              "stall": 12
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.47,
+            "mean_vx_mps": 0.251,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 5.94,
+            "reasons": {
+              "fall": 6,
+              "stall": 14
+            }
+          }
+        }
+      }
+    },
+    "ood_stress": {
+      "perceptive_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.05,
+        "mean_finish_rate": 0.325,
+        "finish_ci95": [
+          0.225,
+          0.425
+        ],
+        "mean_progress_m": 16.15,
+        "mean_vx_mps": 1.157,
+        "mean_action_rate": 0.383,
+        "mean_action_jerk": 0.313,
+        "mean_torque_rms": 7.01,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.15,
+            "finish_ci95": [
+              0.0,
+              0.3
+            ],
+            "mean_progress_m": 13.7,
+            "mean_vx_mps": 1.039,
+            "mean_action_rate": 0.405,
+            "mean_action_jerk": 0.362,
+            "mean_torque_rms": 7.09,
+            "reasons": {
+              "fall": 16,
+              "FINISH": 3,
+              "stall": 1
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.1,
+            "finish_ci95": [
+              0.0,
+              0.25
+            ],
+            "mean_progress_m": 15.76,
+            "mean_vx_mps": 1.087,
+            "mean_action_rate": 0.391,
+            "mean_action_jerk": 0.314,
+            "mean_torque_rms": 7.17,
+            "reasons": {
+              "fall": 17,
+              "FINISH": 2,
+              "stall": 1
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.05,
+            "finish_ci95": [
+              0.0,
+              0.15
+            ],
+            "mean_progress_m": 5.83,
+            "mean_vx_mps": 1.159,
+            "mean_action_rate": 0.373,
+            "mean_action_jerk": 0.285,
+            "mean_torque_rms": 7.04,
+            "reasons": {
+              "fall": 19,
+              "FINISH": 1
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 1.0,
+            "finish_ci95": [
+              1.0,
+              1.0
+            ],
+            "mean_progress_m": 29.3,
+            "mean_vx_mps": 1.342,
+            "mean_action_rate": 0.365,
+            "mean_action_jerk": 0.293,
+            "mean_torque_rms": 6.72,
+            "reasons": {
+              "FINISH": 20
+            }
+          }
+        }
+      },
+      "ema_smoothed_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.25,
+        "finish_ci95": [
+          0.1625,
+          0.3375
+        ],
+        "mean_progress_m": 14.0,
+        "mean_vx_mps": 1.079,
+        "mean_action_rate": 0.307,
+        "mean_action_jerk": 0.18,
+        "mean_torque_rms": 7.03,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.05,
+            "finish_ci95": [
+              0.0,
+              0.15
+            ],
+            "mean_progress_m": 10.11,
+            "mean_vx_mps": 1.013,
+            "mean_action_rate": 0.326,
+            "mean_action_jerk": 0.204,
+            "mean_torque_rms": 7.2,
+            "reasons": {
+              "fall": 18,
+              "FINISH": 1,
+              "stall": 1
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 13.36,
+            "mean_vx_mps": 0.943,
+            "mean_action_rate": 0.311,
+            "mean_action_jerk": 0.176,
+            "mean_torque_rms": 7.15,
+            "reasons": {
+              "fall": 18,
+              "stall": 2
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 4.55,
+            "mean_vx_mps": 1.129,
+            "mean_action_rate": 0.301,
+            "mean_action_jerk": 0.173,
+            "mean_torque_rms": 7.04,
+            "reasons": {
+              "fall": 20
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.95,
+            "finish_ci95": [
+              0.85,
+              1.0
+            ],
+            "mean_progress_m": 27.99,
+            "mean_vx_mps": 1.23,
+            "mean_action_rate": 0.29,
+            "mean_action_jerk": 0.167,
+            "mean_torque_rms": 6.72,
+            "reasons": {
+              "FINISH": 19,
+              "stall": 1
+            }
+          }
+        }
+      },
+      "diffusion_1d_cnn": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.25,
+        "finish_ci95": [
+          0.1625,
+          0.35
+        ],
+        "mean_progress_m": 14.61,
+        "mean_vx_mps": 1.089,
+        "mean_action_rate": 0.358,
+        "mean_action_jerk": 0.248,
+        "mean_torque_rms": 7.0,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 9.44,
+            "mean_vx_mps": 1.003,
+            "mean_action_rate": 0.372,
+            "mean_action_jerk": 0.27,
+            "mean_torque_rms": 7.19,
+            "reasons": {
+              "fall": 18,
+              "stall": 2
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 14.22,
+            "mean_vx_mps": 0.985,
+            "mean_action_rate": 0.361,
+            "mean_action_jerk": 0.254,
+            "mean_torque_rms": 7.01,
+            "reasons": {
+              "fall": 20
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.05,
+            "finish_ci95": [
+              0.0,
+              0.15
+            ],
+            "mean_progress_m": 5.76,
+            "mean_vx_mps": 1.12,
+            "mean_action_rate": 0.359,
+            "mean_action_jerk": 0.242,
+            "mean_torque_rms": 7.07,
+            "reasons": {
+              "FINISH": 1,
+              "fall": 19
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.95,
+            "finish_ci95": [
+              0.85,
+              1.0
+            ],
+            "mean_progress_m": 29.02,
+            "mean_vx_mps": 1.247,
+            "mean_action_rate": 0.34,
+            "mean_action_jerk": 0.225,
+            "mean_torque_rms": 6.74,
+            "reasons": {
+              "FINISH": 19,
+              "fall": 1
+            }
+          }
+        }
+      },
+      "blind_ppo": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.1,
+        "finish_ci95": [
+          0.0375,
+          0.175
+        ],
+        "mean_progress_m": 13.58,
+        "mean_vx_mps": 0.88,
+        "mean_action_rate": 0.466,
+        "mean_action_jerk": 0.368,
+        "mean_torque_rms": 7.66,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 7.54,
+            "mean_vx_mps": 0.832,
+            "mean_action_rate": 0.467,
+            "mean_action_jerk": 0.371,
+            "mean_torque_rms": 7.45,
+            "reasons": {
+              "fall": 17,
+              "stall": 2,
+              "void": 1
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 6.68,
+            "mean_vx_mps": 0.706,
+            "mean_action_rate": 0.462,
+            "mean_action_jerk": 0.358,
+            "mean_torque_rms": 7.5,
+            "reasons": {
+              "fall": 17,
+              "stall": 3
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.25,
+            "finish_ci95": [
+              0.1,
+              0.45
+            ],
+            "mean_progress_m": 15.34,
+            "mean_vx_mps": 1.003,
+            "mean_action_rate": 0.473,
+            "mean_action_jerk": 0.371,
+            "mean_torque_rms": 7.66,
+            "reasons": {
+              "FINISH": 5,
+              "fall": 9,
+              "roof": 2,
+              "stall": 4
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.15,
+            "finish_ci95": [
+              0.0,
+              0.3012
+            ],
+            "mean_progress_m": 24.74,
+            "mean_vx_mps": 0.98,
+            "mean_action_rate": 0.463,
+            "mean_action_jerk": 0.371,
+            "mean_torque_rms": 8.02,
+            "reasons": {
+              "roof": 11,
+              "stall": 3,
+              "FINISH": 3,
+              "fall": 3
+            }
+          }
+        }
+      },
+      "waypoint_steered_cpg": {
+        "n_total_episodes": 80,
+        "worst_course_finish_rate": 0.0,
+        "mean_finish_rate": 0.0,
+        "finish_ci95": [
+          0.0,
+          0.0
+        ],
+        "mean_progress_m": 1.34,
+        "mean_vx_mps": 0.154,
+        "mean_action_rate": 0.0,
+        "mean_action_jerk": 0.0,
+        "mean_torque_rms": 6.36,
+        "per_course": {
+          "void_parkour": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.64,
+            "mean_vx_mps": 0.222,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.24,
+            "reasons": {
+              "stall": 14,
+              "fall": 6
+            }
+          },
+          "staggered_tower": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.11,
+            "mean_vx_mps": 0.122,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.39,
+            "reasons": {
+              "stall": 17,
+              "fall": 3
+            }
+          },
+          "full_gauntlet": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.18,
+            "mean_vx_mps": 0.115,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.38,
+            "reasons": {
+              "stall": 20
+            }
+          },
+          "hurdle_tunnel": {
+            "n_episodes": 20,
+            "finish_rate": 0.0,
+            "finish_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_progress_m": 1.46,
+            "mean_vx_mps": 0.157,
+            "mean_action_rate": 0.0,
+            "mean_action_jerk": 0.0,
+            "mean_torque_rms": 6.42,
+            "reasons": {
+              "stall": 19,
+              "fall": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

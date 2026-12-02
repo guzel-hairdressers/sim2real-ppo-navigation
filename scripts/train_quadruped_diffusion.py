@@ -192,6 +192,13 @@ def collect_dagger_rollouts(
                     branch_env._air_drop_peak_dz = env._air_drop_peak_dz
                     branch_env._pending_drop_land = env._pending_drop_land
                     branch_env._post_land_steps = env._post_land_steps
+                    branch_env._stall_ref_pos[:] = env._stall_ref_pos[:]
+                    branch_env._stall_steps = env._stall_steps
+                    branch_env._signed_progress_m = env._signed_progress_m
+                    branch_env._best_progress_m = env._best_progress_m
+                    branch_env.progress_m = env.progress_m
+                    branch_env.step_count = env.step_count
+                    branch_env.last_torques[:] = env.last_torques[:]
                     mujoco.mj_forward(branch_env.model, branch_env.data)
                     b_obs = obs.copy()
                     b_chunk: List[np.ndarray] = []
@@ -314,10 +321,19 @@ def main():
 
         print("=== Stage 2: Training 1D-CNN FiLM Trajectory Diffusion Policy ===", flush=True)
         ema_net, ctrl = train_diffusion_epochs(net, schedule, x_train, y_train, epochs=args.epochs, batch_size=512, lr=6e-4, tag="DIFF-BC")
-        print("  [STAGE 2 CHECKPOINT EVAL (5 seeds)]", flush=True)
-        laps2, min2, avg2 = evaluate_full_laps(ctrl, blind_mode=False, n_episodes=5)
+        print("  [STAGE 2 CHECKPOINT EVAL (5 val seeds)]", flush=True)
+        laps2, min2, avg2 = evaluate_full_laps(ctrl, blind_mode=False, n_episodes=5, seed_offset=100)
         best_score = 150.0 * min2 + 80.0 * avg2
-        ctrl.save(diff_pt, extra={"stage": "bc", "lap5_min": min2, "lap5_avg": avg2})
+        ctrl.save(
+            diff_pt,
+            extra={
+                "stage": "bc",
+                "lap5_min": min2,
+                "lap5_avg": avg2,
+                "train_windows": int(len(x_train)),
+                "dagger_windows": 0,
+            },
+        )
 
         print("=== Stage 3: 1-Round DAgger Recovery Refinement ===", flush=True)
         x_dag, y_dag = collect_dagger_rollouts(ctrl, teacher, n_per_course=8, max_samples=22000)
@@ -326,21 +342,30 @@ def main():
             x_mix = np.concatenate([x_train, x_dag, x_dag], axis=0)
             y_mix = np.concatenate([y_train, y_dag, y_dag], axis=0)
             _, ctrl_dag = train_diffusion_epochs(ema_net, schedule, x_mix, y_mix, epochs=args.dagger_epochs, batch_size=512, lr=3e-4, tag="DIFF-DAGGER")
-            print("  [STAGE 3 DAGGER CHECKPOINT EVAL (5 seeds)]", flush=True)
-            _, min3, avg3 = evaluate_full_laps(ctrl_dag, blind_mode=False, n_episodes=5)
+            print("  [STAGE 3 DAGGER CHECKPOINT EVAL (5 val seeds)]", flush=True)
+            _, min3, avg3 = evaluate_full_laps(ctrl_dag, blind_mode=False, n_episodes=5, seed_offset=100)
             score3 = 150.0 * min3 + 80.0 * avg3
             if score3 >= best_score:
                 ctrl = ctrl_dag
-                ctrl.save(diff_pt, extra={"stage": "dagger", "lap5_min": min3, "lap5_avg": avg3})
+                ctrl.save(
+                    diff_pt,
+                    extra={
+                        "stage": "dagger",
+                        "lap5_min": min3,
+                        "lap5_avg": avg3,
+                        "train_windows": int(len(x_train)),
+                        "dagger_windows": int(len(x_dag)),
+                    },
+                )
                 print(f"Promoted DAgger Diffusion checkpoint (min={min3*100:.0f}%, avg={avg3*100:.0f}%)", flush=True)
             else:
                 ctrl = QuadrupedDiffusionController.from_checkpoint(diff_pt)
                 print(f"Kept Stage-2 Diffusion checkpoint (min={min2*100:.0f}%, avg={avg2*100:.0f}%)", flush=True)
 
     lat_ms = ctrl.benchmark_latency_ms(40)
-    print(f"\n=== Diffusion 20-Seed Benchmark (DDIM 4-step latency={lat_ms:.2f} ms/chunk) ===", flush=True)
-    laps_d, d_min, d_avg = evaluate_full_laps(ctrl, blind_mode=False, n_episodes=args.episodes)
-    scen_d = evaluate_policy("Diffusion 1D-CNN", ctrl, blind_mode=False, n_episodes=args.episodes)
+    print(f"\n=== Diffusion {args.episodes}-Seed Held-Out Benchmark (DDIM 4-step latency={lat_ms:.2f} ms/chunk) ===", flush=True)
+    laps_d, d_min, d_avg = evaluate_full_laps(ctrl, blind_mode=False, n_episodes=args.episodes, seed_offset=2000)
+    scen_d = evaluate_policy("Diffusion 1D-CNN", ctrl, blind_mode=False, n_episodes=args.episodes, seed_offset=2000)
 
     if os.path.exists(eval_json):
         with open(eval_json, "r") as f:

@@ -1,10 +1,10 @@
 """
-Sim2Real Robustness Benchmark & Domain Shift Evaluation:
-Evaluates navigation policy generalization across physical parameter shifts:
-- Surface Friction Coefficient (μ: 0.2 to 1.6)
+2D Continuous Navigation Heuristic Baseline Robustness Sweep:
+Evaluates the 2D LightweightHeuristicPolicy baseline across physical parameter shifts:
+- Surface Friction Coefficient (μ: 0.25 to 1.5)
 - Robot Mass / Payload (m: 1.0 kg to 5.0 kg)
-- Actuation Delay Latency (0 to 3 control cycles)
-Compares Domain-Randomized (DR) policy vs. Nominal (Non-DR) baseline.
+- Actuation Delay Latency (0 to 2 control cycles)
+Note: Evaluates only the deterministic heuristic baseline, NOT a trained DR vs. Non-DR PPO comparison.
 """
 
 import os
@@ -57,8 +57,8 @@ def evaluate_policy_on_config(
         obs, _ = env.reset(seed=1000 + ep)
         done = False
         ep_reward = 0.0
-        # Simulating delay queue
-        action_queue = [np.zeros(2, dtype=np.float32) for _ in range(delay + 1)]
+        # Simulating delay queue (empty when delay == 0)
+        action_queue = [np.zeros(2, dtype=np.float32) for _ in range(delay)]
 
         while not done:
             action = policy.predict(obs)
@@ -83,7 +83,7 @@ def evaluate_policy_on_config(
 
 
 def run_robustness_sweep(output_csv: str = "outputs/robustness_results.csv"):
-    logger.info("Initializing Sim2Real Parameter Sweep Benchmark...")
+    logger.info("Initializing 2D Heuristic Baseline Physical Robustness Sweep...")
     policy = LightweightHeuristicPolicy()
 
     # Define test grid
@@ -119,7 +119,7 @@ def run_robustness_sweep(output_csv: str = "outputs/robustness_results.csv"):
 
     headers = ["Domain Condition", "Friction (μ)", "Mass", "Delay", "Success %", "Collision %", "Reward"]
     print("\n" + "=" * 90)
-    print("           SIM2REAL PHYSICAL DOMAIN RANDOMIZATION ROBUSTNESS BENCHMARK           ")
+    print("       2D HEURISTIC BASELINE PHYSICAL ROBUSTNESS BENCHMARK (NOT TRAINED DR PPO)       ")
     print("=" * 90)
     print(tabulate(table_rows, headers=headers, tablefmt="github"))
     print("=" * 90 + "\n")

@@ -68,8 +68,8 @@ class DomainRandomizationWrapper(gym.Wrapper):
         self.action_queue.clear()
         obs, info = self.env.reset(seed=seed, options=options)
 
-        # Populate initial queue with neutral actions
-        for _ in range(self.current_delay + 1):
+        # Populate initial queue with neutral actions for non-zero actuation latency
+        for _ in range(self.current_delay):
             self.action_queue.append(np.zeros_like(self.action_space.low))
 
         info["domain_params"] = {

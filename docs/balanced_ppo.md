@@ -258,3 +258,13 @@ python -m src.evaluate_balanced_ppo \
   (league) reserved until a candidate clears development. Preserve v3 and
   the original failed-v8 reports. The current result is a measured
   development improvement over v8, not an accepted or proven general gain.
+
+## Methodological note on legacy shielded-PPO (`v3`)
+
+Where historical controllers or shielded `v3` rollouts apply an analytical
+`safety_filter` after policy action sampling without storing the shield-modified
+action and corresponding log-probability (or off-policy importance correction)
+before PPO gradient updates, the standard on-policy PPO likelihood ratio
+`pi(a|s) / pi_old(a|s)` is off-policy biased on overridden transitions. Later
+pure-neural continuations (`v9`–`v11`) remove movement overrides during policy
+rollouts and benchmark evaluation (`safety_filter` excluded).
